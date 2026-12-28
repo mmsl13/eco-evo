@@ -13,19 +13,22 @@ use camera::{screen_to_ground, world_to_screen, OrbitCamera};
 use ecosystem::Environment;
 use genome::Genome;
 use macroquad::prelude::*;
-use ui::{InteractionMode, ViewMode};
+use ui::{InteractionMode, MenuFonts, MenuState, ViewMode};
+
 fn window_conf() -> Conf {
     Conf {
         window_title: "ECO-EVO | Anatomie interactive".into(),
         window_width: 1440,
         window_height: 900,
         window_resizable: true,
+        high_dpi: true,
         ..Default::default()
     }
 }
 
 #[macroquad::main(window_conf)]
 async fn main() {
+    let fonts = MenuFonts::load().expect("Les polices Inter intégrées doivent être valides");
     let blueprint = Blueprint::load();
     let mut genome = Genome::default_salamander();
     let mut generation = 0_u64;
@@ -36,6 +39,7 @@ async fn main() {
     let mut tool = InteractionMode::Camera;
     let mut selected = false;
     let mut drag_offset: Option<Vec3> = None;
+    let mut menu_state = MenuState::default();
 
     loop {
         let dt = get_frame_time().min(0.05);
@@ -56,9 +60,7 @@ async fn main() {
                     drag_offset = screen_to_ground(&camera3d, mouse, viewport, 0.08)
                         .map(|hit| model.position - hit);
                     selected = drag_offset.is_some();
-                } else {
-                    drag_offset = None;
-                }
+                } else { drag_offset = None; }
             }
             if is_mouse_button_down(MouseButton::Left) {
                 if let (Some(offset), Some(hit)) = (drag_offset, screen_to_ground(&camera3d, mouse, viewport, 0.08)) {
@@ -76,8 +78,10 @@ async fn main() {
         render::draw_scene(&model, &genome, view, &environment);
         set_default_camera();
         let dragging = drag_offset.is_some() && is_mouse_button_down(MouseButton::Left);
-        let action = menu::draw_menu(&mut view, &mut tool, &genome, &model, &environment,
-            generation, get_time() as f32, selected, dragging);
+        let action = menu::draw_menu(
+            &mut view, &mut tool, &genome, &model, &environment,
+            generation, selected, dragging, &fonts, &mut menu_state,
+        );
 
         if action.toggle_day { environment.toggle_day_night(); }
         if action.mutate {
