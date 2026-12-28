@@ -72,13 +72,6 @@ fn draw_workspace(viewport: Rect, model: &Salamander3D, dragging: bool) {
     draw_text("LABORATOIRE D'ANATOMIE / SALAMANDRE", 146.0, 29.0, 15.0, LIGHTGRAY);
     draw_text("EXPLORATION 3D", screen_width() - 170.0, 29.0, 14.0, Color::new(0.64, 0.79, 0.75, 1.0));
 
-    draw_rectangle(
-        viewport.x - 3.0,
-        viewport.y - 3.0,
-        viewport.w + 6.0,
-        viewport.h + 6.0,
-        Color::new(0.08, 0.13, 0.13, 1.0),
-    );
     draw_rectangle_lines(
         viewport.x - 3.0,
         viewport.y - 3.0,
@@ -110,18 +103,20 @@ fn draw_workspace(viewport: Rect, model: &Salamander3D, dragging: bool) {
         "ENVIRONNEMENT ACTIF"
     };
     let status_color = if dragging {
-        Color::new(0.98, 0.76, 0.38, 1.0)
+        Color::new(1.0, 0.82, 0.45, 1.0)
     } else {
-        Color::new(0.74, 0.84, 0.77, 1.0)
+        Color::new(0.94, 0.97, 0.93, 1.0)
     };
     let status_width = measure_text(status, None, 13, 1.0).width;
-    draw_text(
-        status,
-        viewport.x + viewport.w - status_width - 20.0,
-        viewport.y + 31.0,
-        13.0,
-        status_color,
+    let status_x = viewport.x + viewport.w - status_width - 20.0;
+    draw_rectangle(
+        status_x - 7.0,
+        viewport.y + 12.0,
+        status_width + 14.0,
+        26.0,
+        Color::new(0.015, 0.035, 0.035, 0.86),
     );
+    draw_text(status, status_x, viewport.y + 31.0, 13.0, status_color);
 }
 
 fn draw_sidebar(
@@ -296,12 +291,21 @@ fn draw_footer(viewport: Rect, tool: InteractionMode, selected: bool, dragging: 
         InteractionMode::Inspect if selected => "INSPECTER : choisissez un systeme dans le panneau a droite",
         InteractionMode::Inspect => "INSPECTER : cliquez sur la salamandre pour afficher sa fiche",
     };
+    let label_width = measure_text(text, None, 12, 1.0).width.min((viewport.w - 24.0).max(1.0));
+    let footer_y = screen_height() - 45.0;
+    draw_rectangle(
+        viewport.x + 2.0,
+        footer_y,
+        label_width + 16.0,
+        25.0,
+        Color::new(0.015, 0.035, 0.035, 0.88),
+    );
     draw_text(
         text,
-        viewport.x + 5.0,
+        viewport.x + 10.0,
         screen_height() - 28.0,
-        13.0,
-        if dragging { Color::new(1.0, 0.78, 0.39, 1.0) } else { Color::new(0.75, 0.84, 0.78, 1.0) },
+        12.0,
+        if dragging { Color::new(1.0, 0.82, 0.45, 1.0) } else { Color::new(0.94, 0.97, 0.93, 1.0) },
     );
 }
 
