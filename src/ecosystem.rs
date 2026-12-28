@@ -27,6 +27,7 @@ pub enum Activity {
     Feeding,
     Swimming,
     SeekingWater,
+    Fleeing,
     Resting,
 }
 
@@ -38,6 +39,7 @@ impl Activity {
             Self::Feeding => "Alimentation",
             Self::Swimming => "Nage",
             Self::SeekingWater => "Recherche d’eau",
+            Self::Fleeing => "Fuite",
             Self::Resting => "Repos",
         }
     }
@@ -49,6 +51,7 @@ impl Activity {
             Self::Feeding => "+",
             Self::Swimming => "~",
             Self::SeekingWater => "≈",
+            Self::Fleeing => "!",
             Self::Resting => "Z",
         }
     }
@@ -162,6 +165,51 @@ impl Environment {
     }
 }
 
+
+/// Menace aérienne cyclique : modèle pédagogique d'un prédateur survolant le biotope.
+/// Le venin représente ici un effet dissuasif simplifié, pas une toxicité létale réelle.
+#[derive(Clone, Copy, Debug)]
+pub struct PredatorThreat {
+    pub position: Vec2,
+    pub active: bool,
+    pub phase: f32,
+}
+
+impl Default for PredatorThreat {
+    fn default() -> Self {
+        Self {
+            position: vec2(18.0, 0.0),
+            active: false,
+            phase: 0.0,
+        }
+    }
+}
+
+impl PredatorThreat {
+    pub fn update(&mut self, dt: f32, day: bool) {
+        self.phase += dt;
+        let cycle = self.phase.rem_euclid(80.0);
+        self.active = day && (22.0..42.0).contains(&cycle);
+        let angle = self.phase * 0.19;
+        self.position = vec2(17.0 * angle.cos(), 13.0 * angle.sin());
+    }
+
+    /// Détection plus précoce pour les individus ayant une forte peur des prédateurs.
+    pub fn exposure_at(&self, position: Vec2, fear: f32) -> f32 {
+        if !self.active {
+            return 0.0;
+        }
+        let radius = 3.5 + fear.clamp(0.0, 1.0) * 5.5;
+        let distance = (position - self.position).length();
+        ((radius - distance) / radius).clamp(0.0, 1.0)
+    }
+
+    /// Le venin réduit le risque d'une attaque réussie par effet dissuasif.
+    pub fn strike_risk(exposure: f32, venom: f32) -> f32 {
+        exposure.clamp(0.0, 1.0) * (1.0 - venom.clamp(0.0, 1.0) * 0.72)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PreyKind {
     Worm,
@@ -244,6 +292,7 @@ pub struct Ecosystem {
     pub agents: Vec<SalamanderAgent>,
     pub prey: Vec<Prey>,
     pub eggs: Vec<Egg>,
+    pub predator: PredatorThreat,
     pub selected_id: u32,
     pub time_scale: f32,
     pub elapsed: f32,
@@ -272,6 +321,7 @@ impl Ecosystem {
             agents: Vec::with_capacity(POPULATION_SIZE),
             prey: Vec::with_capacity(36),
             eggs: Vec::new(),
+            predator: PredatorThreat::default(),
             selected_id: 0,
             time_scale: 1.0,
             elapsed: 0.0,
@@ -394,6 +444,7 @@ impl Ecosystem {
     ) {
         let dt = frame_dt.clamp(0.0, 0.05) * self.time_scale;
         self.environment.update(dt);
+        self.predator.update(dt, self.environment.day);
         self.elapsed += dt;
         self.accumulator = (self.accumulator + dt).min(FIXED_DT * MAX_SUBSTEPS as f32);
 
@@ -445,6 +496,7 @@ impl Ecosystem {
         let environment = &self.environment;
         let prey = &self.prey;
         let selected_id = self.selected_id;
+        let predator = self.predator;
 
         for agent in &mut self.agents {
             agent.age += dt;
@@ -476,8 +528,16 @@ impl Ecosystem {
                 }
             }
 
+            let predator_exposure = predator.exposure_at(position, agent.genome.fear_predators);
+            let strike_risk = PredatorThreat::strike_risk(predator_exposure, agent.genome.venom_potency);
+
             if !manual_motion {
-                if agent.hydration < 0.42 && !wet {
+                if predator_exposure > 0.12 && agent.genome.fear_predators > 0.22 {
+                    let escape = (position - predator.position).normalize_or_zero();
+                    let escape_distance = 4.0 + agent.genome.fear_predators * 5.0;
+                    agent.target = position + escape * escape_distance;
+                    agent.activity = Activity::Fleeing;
+                } else if agent.hydration < 0.42 && !wet {
                     agent.target = environment.nearest_wet_spot(position);
                     agent.activity = Activity::SeekingWater;
                 } else if agent.hunger > 0.28 || agent.energy < 62.0 {
@@ -534,7 +594,8 @@ impl Ecosystem {
                 * (0.62 + agent.genome.muscle_force * 0.55)
                 * (1.0 + current_activity * 0.65)
                 / oxygen_efficiency;
-            agent.energy = (agent.energy - cost * dt).clamp(0.0, 100.0);
+            let predation_cost = strike_risk * 0.42 * dt;
+            agent.energy = (agent.energy - cost * dt - predation_cost).clamp(0.0, 100.0);
             agent.hunger = (agent.hunger + (0.005 + agent.genome.hunger_drive * 0.008) * dt).clamp(0.0, 1.0);
             if wet {
                 agent.hydration = (agent.hydration + (0.20 + agent.genome.skin_perm * 0.17) * dt).clamp(0.0, 1.0);
@@ -568,8 +629,6 @@ impl Ecosystem {
             agent.rig.drive_cpg(&mut self.joints, self.elapsed, wet, agent.genome.muscle_force);
             let light_activity = if environment.day { agent.genome.activity_diurnal } else { 1.0 - agent.genome.activity_diurnal };
             agent.energy = (agent.energy - (1.0 - light_activity) * 0.0012 * dt).max(0.0);
-            let _behaviour_bias = agent.genome.aggression * 0.25 + agent.genome.fear_predators * 0.25
-                + agent.genome.venom_potency * 0.25 + agent.genome.eye_sensitivity * 0.25;
         }
     }
 
@@ -861,5 +920,43 @@ mod tests {
         assert_eq!(world.agent_count(), population_before);
         assert_eq!(world.total_deaths, 1);
         assert_eq!(world.total_births, 1);
+    }
+}
+
+
+#[cfg(test)]
+mod predator_tests {
+    use super::*;
+
+    #[test]
+    fn fear_increases_detection_range_of_an_active_predator() {
+        let predator = PredatorThreat {
+            position: vec2(0.0, 0.0),
+            active: true,
+            phase: 30.0,
+        };
+        let observed_at = vec2(7.5, 0.0);
+        assert_eq!(predator.exposure_at(observed_at, 0.1), 0.0);
+        assert!(predator.exposure_at(observed_at, 0.95) > 0.0);
+    }
+
+    #[test]
+    fn venom_reduces_predation_risk() {
+        let exposure = 0.85;
+        let unprotected = PredatorThreat::strike_risk(exposure, 0.0);
+        let high_venom = PredatorThreat::strike_risk(exposure, 0.95);
+        assert!(high_venom < unprotected);
+        assert!((0.0..=1.0).contains(&high_venom));
+    }
+
+    #[test]
+    fn predator_is_active_only_during_daytime_pass_window() {
+        let mut predator = PredatorThreat::default();
+        predator.phase = 22.0;
+        predator.update(0.1, true);
+        assert!(predator.active);
+
+        predator.update(0.1, false);
+        assert!(!predator.active);
     }
 }

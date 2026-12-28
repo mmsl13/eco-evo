@@ -10,6 +10,25 @@ use crate::{
     ui::ViewMode,
 };
 
+/// Silhouette et ombre du prédateur aérien lors de ses passages.
+fn draw_predator(position: Vec2, day: bool) {
+    let bird = if day {
+        Color::new(0.12, 0.16, 0.17, 0.95)
+    } else {
+        Color::new(0.06, 0.09, 0.14, 0.90)
+    };
+    let center = vec3(position.x, 5.4, position.y);
+    ellipsoid(
+        vec3(position.x, 0.035, position.y),
+        vec3(1.05, 0.012, 0.72),
+        Color::new(0.04, 0.06, 0.06, 0.22),
+    );
+    ellipsoid(center, vec3(0.28, 0.10, 0.18), bird);
+    ellipsoid(center + vec3(-0.02, 0.015, -0.34), vec3(0.48, 0.055, 0.20), bird);
+    ellipsoid(center + vec3(-0.02, 0.015, 0.34), vec3(0.48, 0.055, 0.20), bird);
+    ellipsoid(center + vec3(0.27, -0.015, 0.0), vec3(0.18, 0.075, 0.085), bird);
+}
+
 /// Scène complète : un seul décor, puis les 20 individus dans le plan physique X/Z.
 pub fn draw_population(world: &Ecosystem, view: ViewMode, scenery: &Scenery, camera_position: Vec3) {
     scenery.draw(&world.environment, camera_position);
@@ -49,6 +68,10 @@ pub fn draw_population(world: &Ecosystem, view: ViewMode, scenery: &Scenery, cam
         unsafe {
             get_internal_gl().quad_gl.pop_model_matrix();
         }
+    }
+
+    if world.predator.active {
+        draw_predator(world.predator.position, world.environment.day);
     }
 
     // Proies et œufs ont leur propre position dans le plan du sol.
