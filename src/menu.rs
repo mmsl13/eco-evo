@@ -6,11 +6,10 @@ use crate::{
     genome::Genome,
     ui::{
         InteractionMode, MenuFonts, MenuState, UiAction, ViewMode,
-        APP_MARGIN, SIDE_PANEL_WIDTH, TOP_BAR_HEIGHT, panel_rect, scene_viewport,
+        APP_MARGIN, TOP_BAR_HEIGHT, panel_rect, scene_viewport,
     },
 };
 
-const BG: Color = Color::new(0.961, 0.961, 0.969, 1.0); // #F5F5F7
 const WHITE_CARD: Color = Color::new(1.0, 1.0, 1.0, 1.0);
 const INK: Color = Color::new(0.114, 0.114, 0.122, 1.0); // #1D1D1F
 const MUTED: Color = Color::new(0.431, 0.431, 0.455, 1.0); // #6E6E73
@@ -56,7 +55,7 @@ pub fn draw_menu(
         state.scroll_offset = (state.scroll_offset - wheel_y * 44.0).max(0.0);
     }
 
-    let content_height = measure_content_height(fonts, panel_content.w, *view, model, genome, env);
+    let content_height = measure_content_height(fonts, panel_content.w, *view, model, genome, env, selected);
     let max_scroll = (content_height - panel_content.h).max(0.0);
     state.scroll_offset = state.scroll_offset.clamp(0.0, max_scroll);
 
@@ -100,10 +99,8 @@ fn draw_top_bar(fonts: &MenuFonts) {
 }
 
 fn draw_viewport_frame(viewport: Rect, fonts: &MenuFonts, model: &Salamander3D, dragging: bool) {
-    // Bordure uniquement : ne jamais peindre le fond du viewport après la scène 3D.
-    draw_rounded_rect(viewport, 12.0, BORDER);
-    let inner = Rect::new(viewport.x + 1.0, viewport.y + 1.0, viewport.w - 2.0, viewport.h - 2.0);
-    draw_rounded_rect(inner, 11.0, Color::new(0.0, 0.0, 0.0, 0.0));
+    // Contour seul : ne jamais peindre le fond du viewport après la scène 3D.
+    draw_rounded_outline(viewport, 12.0, 1.5, Color::new(0.78, 0.78, 0.81, 1.0));
 
     let title = "Spécimen en direct";
     draw_rounded_rect(
@@ -273,27 +270,27 @@ fn system_info(view: ViewMode, genome: &Genome, model: &Salamander3D, env: &Envi
     match view {
         ViewMode::Skin => SystemInfo {
             title: "PEAU / TÉGUMENT",
-            description: "La peau humide protège l’animal et participe aux échanges gazeux. Les taches et la pigmentation sont liées au génome.".into(),
+            description: format!("{}La peau humide protège l’animal et participe aux échanges gazeux. Les taches et la pigmentation sont liées au génome.", selection_prefix(selected)),
             value: format!("Pigment {:.2} · Perméabilité {:.2} · {:.0} taches", genome.skin_green, genome.skin_perm, genome.spots),
         },
         ViewMode::Skeleton => SystemInfo {
             title: "SQUELETTE",
-            description: "Le crâne porte les orbites et la mandibule. La colonne segmentée soutient les côtes, le bassin et les quatre membres.".into(),
+            description: format!("{}Le crâne porte les orbites et la mandibule. La colonne segmentée soutient les côtes, le bassin et les quatre membres.", selection_prefix(selected)),
             value: format!("{} segments osseux · Fémur {:.2} · Tibia {:.2}", model.bones.len(), genome.femur_len, genome.shin_len),
         },
         ViewMode::Blood => SystemInfo {
             title: "SYSTÈME SANGUIN",
-            description: "Le cœur amphibien est représenté avec deux oreillettes et un ventricule. Les réseaux artériel et veineux sont schématisés.".into(),
+            description: format!("{}Le cœur amphibien est représenté avec deux oreillettes et un ventricule. Les réseaux artériel et veineux sont schématisés.", selection_prefix(selected)),
             value: format!("Pulsation visuelle · {:.0} battements/min", 72.0 + (model.time * 4.2).sin() * 5.0),
         },
         ViewMode::Respiratory => SystemInfo {
             title: "SYSTÈME RESPIRATOIRE",
-            description: "La trachée conduit l’air vers les poumons. Leur volume varie au cours d’une animation respiratoire illustrative.".into(),
+            description: format!("{}La trachée conduit l’air vers les poumons. Leur volume varie au cours d’une animation respiratoire illustrative.", selection_prefix(selected)),
             value: format!("Humidité du biotope {:.0} %", env.humidity * 100.0),
         },
         ViewMode::Digestive => SystemInfo {
             title: "SYSTÈME DIGESTIF",
-            description: "Le foie, l’estomac et l’intestin sont présentés dans leur position relative. Cette vue est pédagogique et simplifiée.".into(),
+            description: format!("{}Le foie, l’estomac et l’intestin sont présentés dans leur position relative. Cette vue est pédagogique et simplifiée.", selection_prefix(selected)),
             value: "Trajet : œsophage → estomac → intestin".into(),
         },
     }
@@ -428,9 +425,7 @@ fn draw_stat(x: f32, y: f32, left_label: &str, left_value: &str, right_label: &s
     let left = format!("{left_label} {left_value}");
     let right = format!("{right_label} {right_value}");
     text(&left, x, y, 14.0, INK, fonts, false);
-    let right_width = measure(&right, fonts, 14.0, false).width;
     text(&right, x + 142.0, y, 14.0, INK, fonts, false);
-    let _ = right_width;
 }
 
 fn section_title(label: &str, x: f32, y: f32, fonts: &MenuFonts) {
@@ -445,6 +440,22 @@ fn draw_panel(rect: Rect, radius: f32, fill: Color, border: Color) {
     draw_rounded_rect(rect, radius, border);
     let inner = Rect::new(rect.x + 1.0, rect.y + 1.0, (rect.w - 2.0).max(0.0), (rect.h - 2.0).max(0.0));
     draw_rounded_rect(inner, (radius - 1.0).max(1.0), fill);
+}
+
+fn draw_rounded_outline(rect: Rect, radius: f32, thickness: f32, color: Color) {
+    let r = radius.min(rect.w.min(rect.h) * 0.5);
+    let left = rect.x;
+    let top = rect.y;
+    let right = rect.x + rect.w;
+    let bottom = rect.y + rect.h;
+    draw_line(left + r, top, right - r, top, thickness, color);
+    draw_line(left + r, bottom, right - r, bottom, thickness, color);
+    draw_line(left, top + r, left, bottom - r, thickness, color);
+    draw_line(right, top + r, right, bottom - r, thickness, color);
+    draw_circle_lines(left + r, top + r, r, thickness, color);
+    draw_circle_lines(right - r, top + r, r, thickness, color);
+    draw_circle_lines(left + r, bottom - r, r, thickness, color);
+    draw_circle_lines(right - r, bottom - r, r, thickness, color);
 }
 
 fn draw_rounded_rect(rect: Rect, radius: f32, color: Color) {
@@ -506,10 +517,11 @@ fn wrap_lines(label: &str, font: &Font, size: f32, max_width: f32) -> Vec<String
     lines
 }
 
-fn measure_content_height(fonts: &MenuFonts, width: f32, view: ViewMode, model: &Salamander3D, genome: &Genome, env: &Environment) -> f32 {
-    let info = system_info(view, genome, model, env, false);
+fn measure_content_height(fonts: &MenuFonts, width: f32, view: ViewMode, model: &Salamander3D, genome: &Genome, env: &Environment, selected: bool) -> f32 {
+    let info = system_info(view, genome, model, env, selected);
     let lines = wrap_lines(&info.description, &fonts.regular, 16.0, width - 36.0).len() as f32;
-    28.0 + 44.0 + 60.0 + 28.0 + 5.0 * 46.0 + 6.0 + 102.0 + lines * 23.0 + 34.0 + CONTENT_GAP + 145.0 + 16.0
+    let values = wrap_lines(&info.value, &fonts.regular, 14.0, width - 36.0).len() as f32;
+    28.0 + 44.0 + 60.0 + 28.0 + 5.0 * 46.0 + 6.0 + 102.0 + lines * 23.0 + 34.0 + values * 19.0 + CONTENT_GAP + 145.0 + 16.0
 }
 
 fn is_visible(rect: Rect, clip: Rect) -> bool {
