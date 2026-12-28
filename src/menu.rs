@@ -81,6 +81,7 @@ fn handle_shortcuts(view: &mut ViewMode, tool: &mut InteractionMode, action: &mu
     if is_key_pressed(KeyCode::Key3) { *view = ViewMode::Blood; }
     if is_key_pressed(KeyCode::Key4) { *view = ViewMode::Respiratory; }
     if is_key_pressed(KeyCode::Key5) { *view = ViewMode::Digestive; }
+    if is_key_pressed(KeyCode::Key6) { *view = ViewMode::Nervous; }
     if is_key_pressed(KeyCode::N) { action.toggle_day = true; }
     if is_key_pressed(KeyCode::M) { action.mutate = true; }
     if is_key_pressed(KeyCode::C) { action.crossover = true; }
@@ -194,6 +195,7 @@ fn draw_scroll_content(
         ("Sanguin", "Cœur, artères et veines", ViewMode::Blood, "3"),
         ("Respiratoire", "Trachée et poumons", ViewMode::Respiratory, "4"),
         ("Digestif", "Estomac, foie et intestin", ViewMode::Digestive, "5"),
+        ("Nerveux", "Encéphale, moelle et nerfs périphériques", ViewMode::Nervous, "6"),
     ];
     for (label, description, mode, key) in systems {
         let rect = Rect::new(x, y, width, 42.0);
@@ -298,6 +300,11 @@ fn system_info(view: ViewMode, genome: &Genome, model: &Salamander3D, env: &Envi
             title: "SYSTÈME DIGESTIF",
             description: format!("{}Le foie, l’estomac et l’intestin sont présentés dans leur position relative. Cette vue est pédagogique et simplifiée.", selection_prefix(selected)),
             value: "Trajet : œsophage → estomac → intestin".into(),
+        },
+        ViewMode::Nervous => SystemInfo {
+            title: "SYSTÈME NERVEUX",
+            description: format!("{}L’encéphale est relié à la moelle épinière, qui suit la colonne jusqu’à la queue. Les nerfs optiques et les plexus desservent les quatre membres.", selection_prefix(selected)),
+            value: format!("{} segments axiaux · Impulsions visuelles animées", model.bones.iter().filter(|bone| bone.name.starts_with("Vertebre") || bone.name.starts_with("Queue")).count()),
         },
     }
 }
@@ -527,7 +534,7 @@ fn measure_content_height(fonts: &MenuFonts, width: f32, view: ViewMode, model: 
     let info = system_info(view, genome, model, env, selected);
     let lines = wrap_lines(&info.description, &fonts.regular, 16.0, width - 36.0).len() as f32;
     let values = wrap_lines(&info.value, &fonts.regular, 14.0, width - 36.0).len() as f32;
-    28.0 + 44.0 + 60.0 + 28.0 + 5.0 * 46.0 + 6.0 + 102.0 + lines * 23.0 + 34.0 + values * 19.0 + CONTENT_GAP + 145.0 + 16.0
+    28.0 + 44.0 + 60.0 + 28.0 + 6.0 * 46.0 + 6.0 + 102.0 + lines * 23.0 + 34.0 + values * 19.0 + CONTENT_GAP + 145.0 + 16.0
 }
 
 fn is_visible(rect: Rect, clip: Rect) -> bool {

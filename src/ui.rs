@@ -14,6 +14,7 @@ pub enum ViewMode {
     Blood,
     Respiratory,
     Digestive,
+    Nervous,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

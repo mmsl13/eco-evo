@@ -5,6 +5,7 @@ mod ecosystem;
 mod genome;
 mod render;
 mod organs;
+mod nervous;
 mod ui;
 mod menu;
 

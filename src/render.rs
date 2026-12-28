@@ -3,6 +3,7 @@ use crate::{
     anatomy::{Bone3D, Salamander3D},
     ecosystem::Environment,
     organs,
+    nervous,
     genome::Genome,
     ui::ViewMode,
 };
@@ -27,6 +28,10 @@ pub fn draw_scene(model: &Salamander3D, genome: &Genome, view: ViewMode, env: &E
         }
         ViewMode::Digestive => {
             organs::draw_digestive(model, env);
+            organs::draw_translucent_body(model, env);
+        }
+        ViewMode::Nervous => {
+            nervous::draw_system(model, env);
             organs::draw_translucent_body(model, env);
         }
     }
