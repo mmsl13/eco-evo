@@ -1,8 +1,25 @@
 use macroquad::prelude::*;
-use crate::genome::Genome;
+use crate::{
+    anatomy::Salamander3D,
+    ecosystem::Environment,
+    genome::Genome,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ViewMode { Skin, Skeleton, Blood, Organs }
+pub enum ViewMode {
+    Skin,
+    Skeleton,
+    Blood,
+    Respiratory,
+    Digestive,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InteractionMode {
+    Camera,
+    Grab,
+    Inspect,
+}
 
 pub struct UiAction {
     pub mutate: bool,
@@ -10,122 +27,251 @@ pub struct UiAction {
     pub toggle_day: bool,
 }
 
-pub fn mouse_over_ui() -> bool {
-    let (x, y) = mouse_position();
-    let guide_area = x <= 326.0 && y >= screen_height() - 214.0 && y <= screen_height() - 58.0;
-    let camera_hint = x <= 530.0 && y >= screen_height() - 54.0;
-    x >= screen_width() - 270.0 || (y <= 52.0 && x <= 660.0) || guide_area || camera_hint
+pub fn scene_viewport() -> Rect {
+    let width = (screen_width() - 382.0).max(520.0);
+    let height = (screen_height() - 132.0).max(420.0);
+    Rect::new(24.0, 88.0, width, height)
 }
 
-pub fn draw_ui(view: &mut ViewMode, genome: &Genome, generation: u64, species: &str, clock: f32, is_day: bool) -> UiAction {
+pub fn mouse_over_ui() -> bool {
+    let (x, y) = mouse_position();
+    !scene_viewport().contains(vec2(x, y))
+}
+
+pub fn draw_ui(
+    view: &mut ViewMode,
+    tool: &mut InteractionMode,
+    genome: &Genome,
+    model: &Salamander3D,
+    env: &Environment,
+    generation: u64,
+    clock: f32,
+    selected: bool,
+    dragging: bool,
+) -> UiAction {
     set_default_camera();
     let mut action = UiAction { mutate: false, crossover: false, toggle_day: false };
+
+    if is_key_pressed(KeyCode::Q) { *tool = InteractionMode::Camera; }
+    if is_key_pressed(KeyCode::G) { *tool = InteractionMode::Grab; }
+    if is_key_pressed(KeyCode::I) { *tool = InteractionMode::Inspect; }
     if is_key_pressed(KeyCode::Key1) { *view = ViewMode::Skin; }
     if is_key_pressed(KeyCode::Key2) { *view = ViewMode::Skeleton; }
     if is_key_pressed(KeyCode::Key3) { *view = ViewMode::Blood; }
-    if is_key_pressed(KeyCode::Key4) { *view = ViewMode::Organs; }
+    if is_key_pressed(KeyCode::Key4) { *view = ViewMode::Respiratory; }
+    if is_key_pressed(KeyCode::Key5) { *view = ViewMode::Digestive; }
     if is_key_pressed(KeyCode::N) { action.toggle_day = true; }
     if is_key_pressed(KeyCode::M) { action.mutate = true; }
     if is_key_pressed(KeyCode::C) { action.crossover = true; }
 
-    let (mx, my) = mouse_position();
-    let clicked = is_mouse_button_pressed(MouseButton::Left);
-    let buttons = [
-        ("1  PEAU", ViewMode::Skin),
-        ("2  SQUELETTE", ViewMode::Skeleton),
-        ("3  SANG", ViewMode::Blood),
-        ("4  ORGANES", ViewMode::Organs),
-    ];
-    for (i, (label, mode)) in buttons.iter().enumerate() {
-        let rect = Rect::new(14.0 + i as f32 * 128.0, 12.0, 118.0, 31.0);
-        draw_button(rect, label, *view == *mode, mx, my);
-        if clicked && rect.contains(vec2(mx, my)) { *view = *mode; }
-    }
-    let night = Rect::new(530.0, 12.0, 112.0, 31.0);
-    draw_button(night, if is_day { "N  JOUR" } else { "N  NUIT" }, false, mx, my);
-    if clicked && night.contains(vec2(mx, my)) { action.toggle_day = true; }
-
-    let panel_x = screen_width() - 258.0;
-    draw_rectangle(panel_x, 58.0, 246.0, 438.0, Color::new(0.035, 0.075, 0.075, 0.94));
-    draw_rectangle_lines(panel_x, 58.0, 246.0, 438.0, 1.5, Color::new(0.28, 0.62, 0.48, 1.0));
-    draw_text("ADN & GENOME", panel_x + 14.0, 83.0, 22.0, Color::new(0.65, 0.93, 0.79, 1.0));
-    draw_text(species, panel_x + 14.0, 102.0, 14.0, LIGHTGRAY);
-    draw_dna_helix(panel_x + 20.0, 116.0, clock);
-    draw_line(panel_x + 12.0, 222.0, panel_x + 234.0, 222.0, 1.0, Color::new(0.22, 0.40, 0.36, 1.0));
-
-    let rows = [
-        format!("Femur          {:.3}", genome.femur_len),
-        format!("Tibia          {:.3}", genome.shin_len),
-        format!("Force          {:.3}", genome.muscle_force),
-        format!("Pigment vert   {:.3}", genome.skin_green),
-        format!("Permeabilite   {:.3}", genome.skin_perm),
-        format!("Taches         {:.1}", genome.spots),
-        format!("Epaisseur      {:.3}", genome.body_thickness),
-    ];
-    for (i, line) in rows.iter().enumerate() {
-        draw_text(line, panel_x + 15.0, 245.0 + i as f32 * 21.0, 16.0, Color::new(0.88, 0.91, 0.85, 1.0));
-    }
-    let mutate = Rect::new(panel_x + 13.0, 394.0, 220.0, 36.0);
-    draw_button(mutate, "M  MUTER ADN", false, mx, my);
-    if clicked && mutate.contains(vec2(mx, my)) { action.mutate = true; }
-    let cross = Rect::new(panel_x + 13.0, 438.0, 220.0, 32.0);
-    draw_button(cross, "C  CROISER AVEC ADN BASAL", false, mx, my);
-    if clicked && cross.contains(vec2(mx, my)) { action.crossover = true; }
-    draw_text(&format!("Generation : {generation}"), panel_x + 14.0, 494.0, 17.0, YELLOW);
-
-    draw_rectangle(12.0, screen_height() - 52.0, 510.0, 38.0, Color::new(0.035, 0.055, 0.06, 0.78));
-    draw_text("CAMERA  Clic gauche : orbite 360°  |  Molette : zoom  |  Clic droit / R : recentrer", 22.0, screen_height() - 28.0, 15.0, WHITE);
-    draw_text("N : jour/nuit   M : mutation   C : croisement   1-4 : couches", 22.0, screen_height() - 9.0, 13.0, Color::new(0.74, 0.83, 0.78, 1.0));
-
-    // Guide fixe, redessiné à chaque frame : une mutation ne le masque jamais.
-    draw_quick_guide();
+    let viewport = scene_viewport();
+    draw_workspace(viewport, model, dragging);
+    draw_sidebar(view, tool, genome, model, env, generation, clock, selected, &mut action);
+    draw_footer(viewport, *tool, selected, dragging);
     action
 }
 
-fn draw_button(rect: Rect, label: &str, active: bool, mouse_x: f32, mouse_y: f32) {
-    let hovered = rect.contains(vec2(mouse_x, mouse_y));
-    let color = if active { Color::new(0.12, 0.39, 0.28, 1.0) }
-        else if hovered { Color::new(0.18, 0.28, 0.27, 1.0) }
-        else { Color::new(0.075, 0.13, 0.14, 0.96) };
-    draw_rectangle(rect.x, rect.y, rect.w, rect.h, color);
-    draw_rectangle_lines(rect.x, rect.y, rect.w, rect.h, 1.0, Color::new(0.42, 0.67, 0.55, 1.0));
-    let size = measure_text(label, None, 15, 1.0);
-    draw_text(label, rect.x + (rect.w - size.width) * 0.5, rect.y + 21.0, 15.0, WHITE);
+fn draw_workspace(viewport: Rect, model: &Salamander3D, dragging: bool) {
+    draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(0.025, 0.040, 0.045, 1.0));
+    draw_rectangle(0.0, 0.0, screen_width(), 70.0, Color::new(0.045, 0.075, 0.078, 1.0));
+    draw_line(0.0, 70.0, screen_width(), 70.0, 1.0, Color::new(0.16, 0.31, 0.28, 1.0));
+
+    draw_text("ECO-EVO", 26.0, 31.0, 25.0, Color::new(0.63, 0.91, 0.75, 1.0));
+    draw_text("LABORATOIRE D'ANATOMIE  /  SALAMANDRE", 146.0, 29.0, 15.0, LIGHTGRAY);
+    draw_text("EXPLORATION 3D", screen_width() - 170.0, 29.0, 14.0, Color::new(0.64, 0.79, 0.75, 1.0));
+
+    // Cadre fixe du viewport : l'espace de simulation est clairement délimité.
+    draw_rectangle(viewport.x - 3.0, viewport.y - 3.0, viewport.w + 6.0, viewport.h + 6.0, Color::new(0.08, 0.13, 0.13, 1.0));
+    draw_rectangle_lines(viewport.x - 3.0, viewport.y - 3.0, viewport.w + 6.0, viewport.h + 6.0, 2.0, Color::new(0.36, 0.62, 0.51, 1.0));
+    draw_rectangle(viewport.x + 12.0, viewport.y + 12.0, 172.0, 28.0, Color::new(0.025, 0.06, 0.06, 0.82));
+    draw_text("SPECIMEN EN DIRECT", viewport.x + 23.0, viewport.y + 31.0, 13.0, Color::new(0.72, 0.89, 0.78, 1.0));
+
+    let status = if dragging { "DEPLACEMENT EN COURS" } else if model.position.length() > 0.02 { "SPECIMEN REPOSITIONNE" } else { "ENVIRONNEMENT ACTIF" };
+    let status_color = if dragging { Color::new(0.98, 0.76, 0.38, 1.0) } else { Color::new(0.74, 0.84, 0.77, 1.0) };
+    let status_width = measure_text(status, None, 13, 1.0).width;
+    draw_text(status, viewport.x + viewport.w - status_width - 20.0, viewport.y + 31.0, 13.0, status_color);
 }
 
-fn draw_dna_helix(x: f32, y: f32, time: f32) {
-    let left = Color::new(0.28, 0.79, 0.72, 1.0);
-    let right = Color::new(0.78, 0.57, 0.30, 1.0);
-    let mut previous_a: Option<Vec2> = None;
-    let mut previous_b: Option<Vec2> = None;
-    for i in 0..22 {
-        let t = i as f32 * 0.28 + time * 1.8;
-        let py = y + i as f32 * 4.2;
-        let a = vec2(x + 24.0 + t.sin() * 17.0, py);
-        let b = vec2(x + 68.0 - t.sin() * 17.0, py);
-        if let Some(prev) = previous_a { draw_line(prev.x, prev.y, a.x, a.y, 2.2, left); }
-        if let Some(prev) = previous_b { draw_line(prev.x, prev.y, b.x, b.y, 2.2, right); }
-        if i % 2 == 0 { draw_line(a.x, a.y, b.x, b.y, 1.1, Color::new(0.75, 0.80, 0.70, 0.75)); }
-        draw_circle(a.x, a.y, 2.5, left);
-        draw_circle(b.x, b.y, 2.5, right);
-        previous_a = Some(a);
-        previous_b = Some(b);
+fn draw_sidebar(
+    view: &mut ViewMode,
+    tool: &mut InteractionMode,
+    genome: &Genome,
+    model: &Salamander3D,
+    env: &Environment,
+    generation: u64,
+    clock: f32,
+    selected: bool,
+    action: &mut UiAction,
+) {
+    let x = screen_width() - 330.0;
+    let y = 88.0;
+    let w = 306.0;
+    let h = screen_height() - 132.0;
+    draw_rectangle(x, y, w, h, Color::new(0.045, 0.075, 0.078, 0.98));
+    draw_rectangle_lines(x, y, w, h, 1.5, Color::new(0.23, 0.43, 0.37, 1.0));
+    draw_text("POSTE D'EXPLORATION", x + 17.0, y + 29.0, 18.0, Color::new(0.78, 0.91, 0.82, 1.0));
+    draw_text("Choisissez une action", x + 17.0, y + 49.0, 13.0, LIGHTGRAY);
+
+    let mouse = {
+        let (mx, my) = mouse_position();
+        vec2(mx, my)
+    };
+    let clicked = is_mouse_button_pressed(MouseButton::Left);
+    let tool_y = y + 66.0;
+    let tool_w = 86.0;
+    let tools = [
+        ("Q  CAMERA", InteractionMode::Camera),
+        ("G  SAISIR", InteractionMode::Grab),
+        ("I  INFOS", InteractionMode::Inspect),
+    ];
+    for (index, (label, mode)) in tools.iter().enumerate() {
+        let rect = Rect::new(x + 14.0 + index as f32 * 94.0, tool_y, tool_w, 38.0);
+        draw_button(rect, label, *tool == *mode, mouse);
+        if clicked && rect.contains(mouse) { *tool = *mode; }
+    }
+
+    draw_text("SYSTEMES ANATOMIQUES", x + 17.0, y + 135.0, 14.0, Color::new(0.57, 0.80, 0.68, 1.0));
+    let systems = [
+        ("1 PEAU", ViewMode::Skin),
+        ("2 OS", ViewMode::Skeleton),
+        ("3 SANG", ViewMode::Blood),
+        ("4 RESP.", ViewMode::Respiratory),
+        ("5 DIGEST.", ViewMode::Digestive),
+    ];
+    for (index, (label, mode)) in systems.iter().enumerate() {
+        let row = index / 3;
+        let column = index % 3;
+        let rect = Rect::new(x + 14.0 + column as f32 * 94.0, y + 148.0 + row as f32 * 37.0, 86.0, 30.0);
+        draw_button(rect, label, *view == *mode, mouse);
+        if clicked && rect.contains(mouse) { *view = *mode; }
+    }
+
+    let card_y = y + 234.0;
+    draw_rectangle(x + 12.0, card_y, w - 24.0, 196.0, Color::new(0.025, 0.048, 0.052, 0.95));
+    draw_rectangle_lines(x + 12.0, card_y, w - 24.0, 196.0, 1.0, Color::new(0.17, 0.32, 0.29, 1.0));
+    draw_system_info(*view, x + 25.0, card_y + 25.0, genome, model, env);
+
+    let genome_y = card_y + 210.0;
+    draw_text("GENOME / GENERATION", x + 17.0, genome_y + 18.0, 14.0, Color::new(0.57, 0.80, 0.68, 1.0));
+    draw_text(
+        &format!("Femur {:.2}   Tibia {:.2}", genome.femur_len, genome.shin_len),
+        x + 17.0, genome_y + 42.0, 14.0, WHITE,
+    );
+    draw_text(
+        &format!("Force {:.2}   Pigment {:.2}", genome.muscle_force, genome.skin_green),
+        x + 17.0, genome_y + 62.0, 14.0, WHITE,
+    );
+    draw_text(
+        &format!("Perm. {:.2}   Taches {:.0}", genome.skin_perm, genome.spots),
+        x + 17.0, genome_y + 82.0, 14.0, WHITE,
+    );
+    draw_text(
+        &format!("Generation {generation}   Humidite {:.0}%", env.humidity * 100.0),
+        x + 17.0, genome_y + 104.0, 13.0, LIGHTGRAY,
+    );
+    draw_dna_motif(x + w - 55.0, genome_y + 33.0, clock);
+
+    let action_y = screen_height() - 122.0;
+    let mutate = Rect::new(x + 14.0, action_y, 132.0, 36.0);
+    let cross = Rect::new(x + 158.0, action_y, 132.0, 36.0);
+    draw_button(mutate, "M  MUTER ADN", false, mouse);
+    draw_button(cross, "C  CROISER", false, mouse);
+    if clicked && mutate.contains(mouse) { action.mutate = true; }
+    if clicked && cross.contains(mouse) { action.crossover = true; }
+
+    let day = Rect::new(x + 14.0, action_y + 43.0, 276.0, 30.0);
+    draw_button(day, if env.day { "N  MODE JOUR" } else { "N  MODE NUIT" }, false, mouse);
+    if clicked && day.contains(mouse) { action.toggle_day = true; }
+
+    if *tool == InteractionMode::Inspect {
+        draw_text(if selected { "Specimen selectionne" } else { "Cliquez sur l'animal pour l'inspecter" }, x + 17.0, screen_height() - 14.0, 12.0, Color::new(0.77, 0.88, 0.80, 1.0));
     }
 }
 
-fn draw_quick_guide() {
-    let x = 12.0;
-    let y = screen_height() - 210.0;
-    let width = 300.0;
-    let height = 140.0;
-    let panel = Color::new(0.025, 0.055, 0.055, 0.92);
-    let border = Color::new(0.28, 0.62, 0.48, 0.95);
-    draw_rectangle(x, y, width, height, panel);
-    draw_rectangle_lines(x, y, width, height, 1.4, border);
-    draw_text("GUIDE RAPIDE", x + 13.0, y + 23.0, 18.0, Color::new(0.65, 0.93, 0.79, 1.0));
-    draw_text("1-4  Anatomie : peau, squelette, sang, organes", x + 13.0, y + 46.0, 13.0, WHITE);
-    draw_text("N    Basculer entre le jour et la nuit", x + 13.0, y + 65.0, 13.0, WHITE);
-    draw_text("M    Muter l'ADN et creer une generation", x + 13.0, y + 84.0, 13.0, WHITE);
-    draw_text("C    Croiser avec le genome basal", x + 13.0, y + 103.0, 13.0, WHITE);
-    draw_text("Souris : orbite / zoom    R : recentrer", x + 13.0, y + 124.0, 13.0, LIGHTGRAY);
+fn draw_system_info(view: ViewMode, x: f32, y: f32, genome: &Genome, model: &Salamander3D, env: &Environment) {
+    let (title, line1, line2, line3, value) = match view {
+        ViewMode::Skin => (
+            "PEAU / TEGUMENT",
+            "Peau humide et permeable.",
+            "Participe aux echanges gazeux.",
+            "Les taches sont un trait genetique.",
+            format!("Pigment {:.2}  |  Perm. {:.2}  |  {:.0} taches", genome.skin_green, genome.skin_perm, genome.spots),
+        ),
+        ViewMode::Skeleton => (
+            "SQUELETTE",
+            "Crane, orbites et mandibule.",
+            "Colonne segmentee et cotes.",
+            "Ceinture scapulaire, bassin, doigts.",
+            format!("{} segments osseux  |  Femur {:.2}  |  Tibia {:.2}", model.bones.len(), genome.femur_len, genome.shin_len),
+        ),
+        ViewMode::Blood => (
+            "SYSTEME SANGUIN",
+            "Coeur amphibien a trois cavites.",
+            "Reseaux arteriel rouge et veineux bleu.",
+            "Animation pulsatile illustrative.",
+            format!("Battement simule : {:.0} bpm", 72.0 + (model.time * 4.2).sin() * 5.0),
+        ),
+        ViewMode::Respiratory => (
+            "SYSTEME RESPIRATOIRE",
+            "Trachée et poumons spongieux.",
+            "Le volume pulmonaire est anime.",
+            "Echanges cutanes egalement possibles.",
+            format!("Ventilation visuelle  |  Humidite {:.0}%", env.humidity * 100.0),
+        ),
+        ViewMode::Digestive => (
+            "SYSTEME DIGESTIF",
+            "Estomac et foie identifies.",
+            "Intestin represente en segments.",
+            "Vue pedagogique des organes internes.",
+            "Oesophage > estomac > intestin".to_owned(),
+        ),
+    };
+    draw_text(title, x, y, 16.0, Color::new(0.66, 0.91, 0.77, 1.0));
+    draw_line(x, y + 12.0, x + 250.0, y + 12.0, 1.0, Color::new(0.18, 0.33, 0.29, 1.0));
+    draw_text(line1, x, y + 40.0, 13.0, WHITE);
+    draw_text(line2, x, y + 62.0, 13.0, WHITE);
+    draw_text(line3, x, y + 84.0, 13.0, WHITE);
+    draw_text("MESURE / PARAMETRE", x, y + 122.0, 11.0, Color::new(0.55, 0.75, 0.66, 1.0));
+    draw_text(&value, x, y + 146.0, 12.0, Color::new(0.94, 0.84, 0.58, 1.0));
+}
+
+fn draw_footer(viewport: Rect, tool: InteractionMode, selected: bool, dragging: bool) {
+    let x = viewport.x;
+    let y = screen_height() - 28.0;
+    draw_text(
+        match tool {
+            InteractionMode::Camera => "CAMERA : clic-glisse pour orbiter  |  molette : zoom  |  R : recentrer",
+            InteractionMode::Grab => "SAISIR : cliquez sur la salamandre puis glissez pour la deplacer",
+            InteractionMode::Inspect => if selected { "INSPECTER : choisissez un systeme dans le panneau a droite" } else { "INSPECTER : cliquez sur la salamandre pour afficher sa fiche" },
+        },
+        x + 5.0, y, 13.0,
+        if dragging { Color::new(1.0, 0.78, 0.39, 1.0) } else { Color::new(0.75, 0.84, 0.78, 1.0) },
+    );
+}
+
+fn draw_button(rect: Rect, label: &str, active: bool, mouse: Vec2) {
+    let hovered = rect.contains(mouse);
+    let color = if active {
+        Color::new(0.14, 0.39, 0.29, 1.0)
+    } else if hovered {
+        Color::new(0.13, 0.24, 0.22, 1.0)
+    } else {
+        Color::new(0.075, 0.13, 0.13, 1.0)
+    };
+    draw_rectangle(rect.x, rect.y, rect.w, rect.h, color);
+    draw_rectangle_lines(rect.x, rect.y, rect.w, rect.h, 1.0, Color::new(0.25, 0.47, 0.39, 1.0));
+    let size = measure_text(label, None, 13, 1.0);
+    draw_text(label, rect.x + (rect.w - size.width) * 0.5, rect.y + rect.h * 0.65, 13.0, WHITE);
+}
+
+fn draw_dna_motif(x: f32, y: f32, time: f32) {
+    for i in 0..7 {
+        let phase = i as f32 * 0.58 + time * 1.4;
+        let py = y + i as f32 * 8.0;
+        let a = x + phase.sin() * 12.0;
+        let b = x + 24.0 - phase.sin() * 12.0;
+        draw_line(a, py, b, py, 1.0, Color::new(0.66, 0.78, 0.64, 0.7));
+        draw_circle(a, py, 2.0, Color::new(0.30, 0.80, 0.68, 1.0));
+        draw_circle(b, py, 2.0, Color::new(0.88, 0.62, 0.34, 1.0));
+    }
 }
