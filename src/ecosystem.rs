@@ -788,7 +788,7 @@ fn spawn_agent(
 ) -> SalamanderAgent {
     let rig = PhysicsRig::create(
         bodies, colliders, joints, Vector2::new(position.x, position.y),
-        &genome, blueprint.bone_density,
+        &genome, blueprint,
     );
     let mut model = Salamander3D::new(&genome, blueprint);
     let blink_phase = id as f32 * 0.91;

@@ -140,8 +140,10 @@ fn build_limbs(bones: &mut Vec<Bone3D>, blueprint: &Blueprint, genome: &Genome, 
     let knee = blueprint.joint_limit("knee").map(|(_, max)| (max.to_radians().sin() * 0.10).clamp(0.04, 0.10)).unwrap_or(0.08);
     for side in [-1.0_f32, 1.0] {
         let shoulder = vec3(-0.55, 0.86, side * 0.28);
-        let fore_upper = if blueprint.limb_segments_mm.fore_upper_mm > 0.0 { blueprint.limb_segments_mm.fore_upper_mm / 13.0 } else { 1.0 };
-        let fore_lower = if blueprint.limb_segments_mm.fore_lower_mm > 0.0 { blueprint.limb_segments_mm.fore_lower_mm / 12.0 } else { 1.0 };
+        // Ratios d'après les mesures de référence du Pleurobot
+        // (Pleurodeles waltl) : humérus 143 mm, avant-bras 100 mm.
+        let fore_upper = (blueprint.limb_segments_mm.fore_upper_mm / 143.0).clamp(0.65, 1.35);
+        let fore_lower = (blueprint.limb_segments_mm.fore_lower_mm / 100.0).clamp(0.65, 1.35);
         let elbow = shoulder + vec3(-0.14, -0.38 * fore_upper, side * 0.22);
         let wrist = elbow + vec3(-0.13, -0.34 * fore_lower, side * 0.13);
         add_bone(bones, blueprint, format!("Patte avant {side:+} Humerus"), "Omoplate", shoulder, elbow, 0.027);
@@ -152,10 +154,15 @@ fn build_limbs(bones: &mut Vec<Bone3D>, blueprint: &Blueprint, genome: &Genome, 
             add_bone(bones, blueprint, format!("Doigt avant {side:+} {digit}"), "Radius", wrist, toe, 0.010);
         }
         let hip = vec3(0.72, 0.82, side * 0.28);
-        let femur_reference = if blueprint.limb_segments_mm.hind_femur_mm > 0.0 { blueprint.limb_segments_mm.hind_femur_mm / 14.0 } else { 1.0 };
-        let tibia_reference = if blueprint.limb_segments_mm.hind_shin_mm > 0.0 { blueprint.limb_segments_mm.hind_shin_mm / 12.0 } else { 1.0 };
+        // Fémur 118 mm et tibia 100 mm : proportions de référence.
+        let femur_reference = (blueprint.limb_segments_mm.hind_femur_mm / 118.0).clamp(0.65, 1.35);
+        let tibia_reference = (blueprint.limb_segments_mm.hind_shin_mm / 100.0).clamp(0.65, 1.35);
         let knee_pos = vec3(0.72 + phenotype.femur_len * femur_reference, 0.50 + knee * 0.2, side * 0.53);
-        let ankle = vec3(knee_pos.x + 0.06, 0.14 + phenotype.shin_len * tibia_reference * 0.05, side * 0.65);
+        let ankle = vec3(
+            knee_pos.x + 0.06,
+            (knee_pos.y - phenotype.shin_len * tibia_reference).max(0.08),
+            side * 0.65,
+        );
         add_bone(bones, blueprint, format!("Patte arriere {side:+} Femur"), "Bassin", hip, knee_pos, 0.032 * phenotype.muscle_force.max(0.35));
         add_bone(bones, blueprint, format!("Patte arriere {side:+} Tibia"), "Femur", knee_pos, ankle, 0.022);
         add_bone(bones, blueprint, format!("Patte arriere {side:+} Fibula"), "Femur", knee_pos + vec3(0.02, 0.0, side * 0.035), ankle + vec3(0.02, 0.0, side * 0.035), 0.014);
@@ -183,9 +190,9 @@ impl PhysicsRig {
         joints: &mut ImpulseJointSet,
         origin: Vector2<f32>,
         genome: &Genome,
-        bone_density: f32,
+        blueprint: &Blueprint,
     ) -> Self {
-        let density = (bone_density * genome.body_size).clamp(0.45, 2.4);
+        let density = (blueprint.bone_density * genome.body_size).clamp(0.45, 2.4);
         let torso = add_physics_part(
             bodies, colliders, origin, Vector2::new(0.57 * genome.body_size, 0.22 * genome.body_size), density,
         );
@@ -196,8 +203,10 @@ impl PhysicsRig {
         let tail2_pos = tail1_pos + Vector2::new(0.55 * genome.tail_len, 0.0);
         let tail2 = add_physics_part(bodies, colliders, tail2_pos, Vector2::new(0.30 * genome.tail_len, 0.075), density * 0.45);
 
-        let fore_len = 0.44 * (13.0 / 13.0);
-        let hind_len = 0.47 * (genome.femur_len / 0.43);
+        let fore_len = 0.44 * (blueprint.limb_segments_mm.fore_upper_mm / 143.0).clamp(0.65, 1.35);
+        let hind_len = 0.47
+            * (genome.femur_len / 0.43)
+            * (blueprint.limb_segments_mm.hind_femur_mm / 118.0).clamp(0.65, 1.35);
         let fore_l = add_physics_part(bodies, colliders, origin + Vector2::new(-0.34, -0.29), Vector2::new(fore_len * 0.5, 0.065), density * 0.55);
         let fore_r = add_physics_part(bodies, colliders, origin + Vector2::new(-0.34, 0.29), Vector2::new(fore_len * 0.5, 0.065), density * 0.55);
         let hind_l = add_physics_part(bodies, colliders, origin + Vector2::new(0.43, -0.30), Vector2::new(hind_len * 0.5, 0.075), density * 0.7);
