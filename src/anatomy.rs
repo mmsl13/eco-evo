@@ -25,6 +25,7 @@ pub struct Salamander3D {
     pub species: String,
     pub bones: Vec<Bone3D>,
     pub organs: Vec<Organ3D>,
+    pub position: Vec3,
     pub time: f32,
 }
 
@@ -83,7 +84,7 @@ impl Salamander3D {
             Organ3D { name: "Foie".into(), position: vec3(0.35, 0.61, 0.0), radius: 0.19 },
             Organ3D { name: "Intestin".into(), position: vec3(0.62, 0.58, 0.0), radius: 0.13 },
         ];
-        Self { species: blueprint.species.clone(), bones, organs, time: 0.0 }
+        Self { species: blueprint.species.clone(), bones, organs, position: Vec3::ZERO, time: 0.0 }
     }
 
     pub fn update(&mut self, dt: f32) {
