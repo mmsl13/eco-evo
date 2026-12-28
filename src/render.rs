@@ -140,7 +140,7 @@ fn draw_skin(model: &Salamander3D, genome: &Genome, env: &Environment) {
         let y = 0.88 - t * 0.32;
         let radius = (0.23 * (1.0 - t) + 0.018) * phenotype.body_thickness;
         let sway = (model.time * 2.2 + t * 5.0).sin() * 0.055;
-        ellipsoid(vec3(x, y, sway), vec3(0.16 * (1.0 - t) + 0.035, radius, radius * 0.90), skin);
+        ellipsoid(vec3(x, y, sway), vec3(0.16 * (1.0 - t) + 0.075, radius, radius * 0.90), skin);
     }
 
     for bone in &model.bones {
@@ -150,15 +150,16 @@ fn draw_skin(model: &Salamander3D, genome: &Genome, env: &Environment) {
         }
     }
 
+    let k = phenotype.body_thickness;
     for i in 0..phenotype.spot_count {
         let t = if phenotype.spot_count <= 1 { 0.5 } else { i as f32 / (phenotype.spot_count - 1) as f32 };
         let x = -0.55 + t * 1.48;
         for side in [-1.0_f32, 1.0] {
-            ellipsoid(
-                vec3(x, 1.205, side * (0.17 + 0.025 * (t * 5.0).sin())),
-                vec3(0.065, 0.024, 0.052),
-                spots,
-            );
+            let z = side * (0.17 + 0.025 * (t * 5.0).sin());
+            let u = (x - 0.05) / 1.02;
+            let w = z / (0.39 * k);
+            let y = 0.91 + 0.36 * k * (1.0 - u * u - w * w).max(0.0).sqrt();
+            ellipsoid(vec3(x, y, z), vec3(0.065, 0.024, 0.052), spots);
         }
     }
 
