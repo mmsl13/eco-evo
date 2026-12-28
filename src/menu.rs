@@ -63,7 +63,7 @@ pub fn draw_menu(
     draw_panel_header(panel, fonts, model);
     draw_scroll_content(
         panel_content, state.scroll_offset, view, tool, genome, model, env,
-        generation, selected, fonts, mouse, &mut action,
+        generation, selected, fonts, mouse,
     );
     draw_panel_footer(panel, fonts, env, mouse, &mut action);
     draw_scroll_indicator(panel_content, content_height, panel_content.h, state.scroll_offset);
@@ -161,7 +161,6 @@ fn draw_scroll_content(
     selected: bool,
     fonts: &MenuFonts,
     mouse: Vec2,
-    action: &mut UiAction,
 ) {
     let x = clip.x;
     let width = clip.w;
