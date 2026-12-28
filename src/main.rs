@@ -4,6 +4,7 @@ mod camera;
 mod ecosystem;
 mod genome;
 mod render;
+mod organs;
 mod ui;
 mod menu;
 

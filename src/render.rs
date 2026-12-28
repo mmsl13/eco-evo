@@ -2,6 +2,7 @@ use macroquad::prelude::*;
 use crate::{
     anatomy::{Bone3D, Salamander3D},
     ecosystem::Environment,
+    organs,
     genome::Genome,
     ui::ViewMode,
 };
@@ -20,8 +21,14 @@ pub fn draw_scene(model: &Salamander3D, genome: &Genome, view: ViewMode, env: &E
         ViewMode::Skin => draw_skin(model, genome, env),
         ViewMode::Skeleton => draw_skeleton(model, env),
         ViewMode::Blood => draw_blood(model, env),
-        ViewMode::Respiratory => draw_respiratory(model, env),
-        ViewMode::Digestive => draw_digestive(model, env),
+        ViewMode::Respiratory => {
+            organs::draw_lungs(model, env);
+            organs::draw_translucent_body(model, env);
+        }
+        ViewMode::Digestive => {
+            organs::draw_digestive(model, env);
+            organs::draw_translucent_body(model, env);
+        }
     }
     unsafe {
         get_internal_gl().quad_gl.pop_model_matrix();
@@ -192,13 +199,9 @@ fn draw_blood(model: &Salamander3D, env: &Environment) {
     let factor = env.ambient_factor();
     let artery = shade(Color::new(0.80, 0.045, 0.055, 1.0), factor);
     let vein = shade(Color::new(0.055, 0.20, 0.85, 1.0), factor);
-    let pulse = 1.0 + (model.time * 4.2).sin() * 0.075;
 
-    // Cœur amphibien stylisé et réseau artériel / veineux.
-    ellipsoid(vec3(-0.08, 0.83, 0.0), vec3(0.12 * pulse, 0.17 * pulse, 0.13 * pulse), shade(Color::new(0.68, 0.055, 0.10, 1.0), factor));
-    for side in [-1.0_f32, 1.0] {
-        ellipsoid(vec3(-0.16, 0.95, side * 0.075), vec3(0.075 * pulse, 0.085 * pulse, 0.07 * pulse), shade(Color::new(0.90, 0.12, 0.16, 1.0), factor));
-    }
+    // Le cœur à deux oreillettes et un ventricule est fourni par organs.rs.
+    organs::draw_heart(model, env);
     tube(vec3(-0.05, 0.98, 0.0), vec3(0.10, 1.16, 0.0), 0.035, artery);
     tube(vec3(0.10, 1.16, 0.0), vec3(0.92, 0.98, 0.0), 0.025, artery);
     tube(vec3(0.92, 0.98, 0.0), vec3(1.90, 0.64, 0.0), 0.012, artery);
@@ -217,49 +220,7 @@ fn draw_blood(model: &Salamander3D, env: &Environment) {
             }
         }
     }
-}
-
-fn draw_respiratory(model: &Salamander3D, env: &Environment) {
-    let factor = env.ambient_factor();
-    let breath = 1.0 + (model.time * 2.1).sin() * 0.055;
-    let airway = shade(Color::new(0.78, 0.22, 0.32, 1.0), factor);
-    let lung = shade(Color::new(0.88, 0.34, 0.42, 1.0), factor);
-
-    tube(vec3(-1.04, 0.84, 0.0), vec3(-0.57, 0.88, 0.0), 0.035, airway);
-    tube(vec3(-0.57, 0.88, 0.0), vec3(0.08, 0.94, 0.0), 0.027, airway);
-    for side in [-1.0_f32, 1.0] {
-        tube(vec3(0.08, 0.94, 0.0), vec3(0.25, 0.96, side * 0.15), 0.018, airway);
-        ellipsoid(vec3(0.34, 0.93, side * 0.20), vec3(0.29 * breath, 0.13 * breath, 0.12), lung);
-        for i in 0..5 {
-            ellipsoid(
-                vec3(0.20 + i as f32 * 0.055, 0.96 + (i as f32 * 0.3).sin() * 0.035, side * 0.23),
-                vec3(0.035, 0.045, 0.025),
-                shade(Color::new(0.97, 0.55, 0.60, 1.0), factor),
-            );
-        }
-    }
-}
-
-fn draw_digestive(model: &Salamander3D, env: &Environment) {
-    let factor = env.ambient_factor();
-    if let Some(organ) = model.organs.iter().find(|organ| organ.name == "Estomac") {
-        ellipsoid(organ.position, vec3(organ.radius * 1.45, organ.radius, organ.radius * 0.85), shade(Color::new(0.82, 0.42, 0.22, 1.0), factor));
-    }
-    if let Some(organ) = model.organs.iter().find(|organ| organ.name == "Foie") {
-        ellipsoid(organ.position, vec3(organ.radius * 1.75, organ.radius * 0.65, organ.radius * 1.05), shade(Color::new(0.42, 0.12, 0.075, 1.0), factor));
-    }
-    ellipsoid(vec3(0.48, 0.60, 0.0), vec3(0.15, 0.06, 0.12), shade(Color::new(0.88, 0.67, 0.22, 1.0), factor));
-    let mut previous = vec3(0.55, 0.57, 0.0);
-    for i in 0..11 {
-        let t = i as f32 / 10.0;
-        let next = vec3(
-            0.48 + t * 0.45,
-            0.56 + (t * 5.0 * std::f32::consts::PI).sin() * 0.075,
-            (t * 4.0 * std::f32::consts::PI).cos() * 0.13,
-        );
-        tube(previous, next, 0.035, shade(Color::new(0.88, 0.43, 0.39, 1.0), factor));
-        previous = next;
-    }
+    organs::draw_translucent_body(model, env);
 }
 
 fn draw_bone(bone: &Bone3D, color: Color) {

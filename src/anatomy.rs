@@ -77,12 +77,17 @@ impl Salamander3D {
         build_limbs(&mut bones, blueprint, genome, p.foot_spread);
 
         let organs = vec![
-            Organ3D { name: "Coeur".into(), position: vec3(-0.10, 0.88, 0.0), radius: 0.14 },
-            Organ3D { name: "Poumon gauche".into(), position: vec3(0.25, 0.94, 0.20), radius: 0.20 },
-            Organ3D { name: "Poumon droit".into(), position: vec3(0.25, 0.94, -0.20), radius: 0.20 },
-            Organ3D { name: "Estomac".into(), position: vec3(-0.05, 0.58, 0.0), radius: 0.18 },
-            Organ3D { name: "Foie".into(), position: vec3(0.35, 0.61, 0.0), radius: 0.19 },
-            Organ3D { name: "Intestin".into(), position: vec3(0.62, 0.58, 0.0), radius: 0.13 },
+            Organ3D { name: "Oreillette droite".into(), position: vec3(-0.39, 0.82, -0.09), radius: 0.12 },
+            Organ3D { name: "Oreillette gauche".into(), position: vec3(-0.39, 0.82, 0.09), radius: 0.12 },
+            Organ3D { name: "Ventricule".into(), position: vec3(-0.25, 0.67, 0.0), radius: 0.17 },
+            Organ3D { name: "Poumon gauche".into(), position: vec3(0.03, 0.82, 0.205), radius: 0.24 },
+            Organ3D { name: "Poumon droit".into(), position: vec3(0.03, 0.82, -0.205), radius: 0.24 },
+            Organ3D { name: "Estomac".into(), position: vec3(0.18, 0.59, 0.18), radius: 0.20 },
+            Organ3D { name: "Foie".into(), position: vec3(0.15, 0.66, -0.075), radius: 0.27 },
+            Organ3D { name: "Intestin".into(), position: vec3(0.68, 0.50, 0.0), radius: 0.035 },
+            Organ3D { name: "Rein droit".into(), position: vec3(0.55, 0.78, -0.255), radius: 0.145 },
+            Organ3D { name: "Rein gauche".into(), position: vec3(0.55, 0.78, 0.255), radius: 0.145 },
+            Organ3D { name: "Vésicule biliaire".into(), position: vec3(0.20, 0.52, -0.205), radius: 0.105 },
         ];
         Self { species: blueprint.species.clone(), bones, organs, position: Vec3::ZERO, time: 0.0 }
     }
