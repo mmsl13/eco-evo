@@ -633,33 +633,40 @@ impl Ecosystem {
     }
 
     fn resolve_food_and_hydration(&mut self, dt: f32) {
-        let mut consumed = Vec::new();
+        // Réservation immédiate : une proie ne peut nourrir qu'un seul individu
+        // pendant cette étape de résolution, même si plusieurs colliders la touchent.
+        let mut consumed = vec![false; self.prey.len()];
         for agent in &mut self.agents {
             let position = agent.world_position(&self.bodies);
-            if let Some((index, prey)) = self.prey.iter().enumerate()
-                .map(|(i, p)| (i, p))
-                .filter(|(_, p)| (p.position - position).length() < 0.62)
-                .min_by(|a, b| (a.1.position - position).length_squared()
-                    .total_cmp(&(b.1.position - position).length_squared()))
-            {
+            let nearest = self.prey.iter().enumerate()
+                .filter(|(index, prey)| {
+                    !consumed[*index] && (prey.position - position).length() < 0.62
+                })
+                .min_by(|(_, a), (_, b)| {
+                    (a.position - position).length_squared()
+                        .total_cmp(&(b.position - position).length_squared())
+                })
+                .map(|(index, prey)| (index, prey.kind.energy()));
+
+            if let Some((index, energy)) = nearest {
                 if agent.hunger > 0.08 || agent.energy < 88.0 {
-                    agent.energy = (agent.energy + prey.kind.energy()).min(100.0);
+                    consumed[index] = true;
+                    agent.energy = (agent.energy + energy).min(100.0);
                     agent.hunger = (agent.hunger - 0.30).max(0.0);
                     agent.activity = Activity::Feeding;
-                    consumed.push(index);
                 }
             }
             if self.environment.is_wet(position.x, position.y) {
                 agent.hydration = (agent.hydration + 0.16 * dt).min(1.0);
             }
         }
-        consumed.sort_unstable();
-        consumed.dedup();
-        for index in consumed.into_iter().rev() {
-            if index < self.prey.len() {
-                self.prey.remove(index);
-            }
-        }
+
+        let mut index = 0;
+        self.prey.retain(|_| {
+            let keep = !consumed[index];
+            index += 1;
+            keep
+        });
     }
 
     fn sync_models(&mut self) {
@@ -958,5 +965,49 @@ mod predator_tests {
 
         predator.update(0.1, false);
         assert!(!predator.active);
+    }
+}
+
+
+#[cfg(test)]
+mod feeding_tests {
+    use super::*;
+
+    #[test]
+    fn one_prey_cannot_feed_two_salamanders_in_the_same_step() {
+        let blueprint = Blueprint::load();
+        let mut world = Ecosystem::new(&blueprint);
+        world.prey.clear();
+        world.prey.push(Prey {
+            kind: PreyKind::Worm,
+            position: vec2(0.0, 0.0),
+            age: 0.0,
+        });
+
+        for index in 0..world.agents.len() {
+            let handle = world.agents[index].rig.torso;
+            let position = if index < 2 {
+                Vector2::new(0.0, 0.0)
+            } else {
+                Vector2::new(12.0 + index as f32, 12.0)
+            };
+            world.bodies.get_mut(handle).unwrap().set_translation(position, true);
+            world.agents[index].energy = 40.0;
+            world.agents[index].hunger = 0.6;
+        }
+
+        let energy_before = world.agents[0].energy + world.agents[1].energy;
+        world.resolve_food_and_hydration(0.0);
+        let energy_after = world.agents[0].energy + world.agents[1].energy;
+
+        assert_eq!(world.prey.len(), 0);
+        assert!((energy_after - energy_before - PreyKind::Worm.energy()).abs() < 0.001);
+        assert_eq!(
+            [world.agents[0].activity, world.agents[1].activity]
+                .iter()
+                .filter(|activity| **activity == Activity::Feeding)
+                .count(),
+            1
+        );
     }
 }
