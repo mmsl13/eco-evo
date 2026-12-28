@@ -2,7 +2,7 @@ use macroquad::prelude::*;
 use crate::{
     anatomy::{Bone3D, Salamander3D},
     camera::world_to_screen,
-    ecosystem::{Ecosystem, PreyKind},
+    ecosystem::{Ecosystem, Environment},
     scenery::Scenery,
     organs,
     nervous,

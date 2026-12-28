@@ -11,7 +11,7 @@ mod ui;
 mod menu;
 
 use blueprint::Blueprint;
-use camera::{screen_to_ground, world_to_screen, OrbitCamera};
+use camera::{screen_to_ground, OrbitCamera};
 use ecosystem::Ecosystem;
 use macroquad::prelude::*;
 use ui::{InteractionMode, MenuFonts, MenuState, ViewMode};

@@ -1,6 +1,6 @@
 use macroquad::prelude::*;
 
-use crate::{anatomy::Salamander3D, ecosystem::Environment};
+use crate::{anatomy::Salamander3D, ecosystem::Environment, genome::Genome};
 
 const LIGHT: Vec3 = Vec3::new(-0.45, 0.82, 0.36);
 
