@@ -207,7 +207,7 @@ fn ellipsoid(center: Vec3, radii: Vec3, base: Color, light: Vec3) {
     for ring in 0..=RINGS {
         let theta = std::f32::consts::PI * ring as f32 / RINGS as f32;
         for slice in 0..=SLICES {
-            let phi = 2.0 * std::f32::consts::TAU * slice as f32 / SLICES as f32;
+            let phi = std::f32::consts::TAU * slice as f32 / SLICES as f32;
             let unit = vec3(theta.sin() * phi.cos(), theta.cos(), theta.sin() * phi.sin());
             let normal = vec3(unit.x / radii.x.max(0.0001), unit.y / radii.y.max(0.0001), unit.z / radii.z.max(0.0001)).normalize();
             let brightness = (0.68 + 0.32 * normal.dot(light).max(0.0)).clamp(0.55, 1.0);
