@@ -122,6 +122,9 @@ async fn main() {
             selected.status_label(),
             world.agent_count(),
             world.average_energy(),
+            world.generation_max(),
+            world.total_births,
+            world.total_deaths,
             IndividualStatus {
                 energy: selected.energy,
                 hunger: selected.hunger,

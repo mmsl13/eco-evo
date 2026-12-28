@@ -34,6 +34,9 @@ pub fn draw_menu(
     activity: &str,
     population: usize,
     average_energy: f32,
+    generation_max: u64,
+    births: u64,
+    deaths: u64,
     status: IndividualStatus,
     fonts: &MenuFonts,
     state: &mut MenuState,
@@ -50,9 +53,9 @@ pub fn draw_menu(
     let mouse = vec2(mouse_position().0, mouse_position().1);
     let panel_content = Rect::new(
         panel.x + PANEL_INSET,
-        panel.y + 126.0,
+        panel.y + 152.0,
         panel.w - PANEL_INSET * 2.0,
-        (panel.h - 126.0 - FOOTER_HEIGHT).max(120.0),
+        (panel.h - 152.0 - FOOTER_HEIGHT).max(120.0),
     );
     let (_, wheel_y) = mouse_wheel();
     if panel_content.contains(mouse) && wheel_y.abs() > 0.0 {
@@ -180,6 +183,9 @@ fn draw_panel_header(
     activity: &str,
     population: usize,
     average_energy: f32,
+    generation_max: u64,
+    births: u64,
+    deaths: u64,
 ) {
     text("Exploration", panel.x + PANEL_INSET, panel.y + 32.0, 22.0, INK, fonts, true);
     text(&model.species, panel.x + PANEL_INSET, panel.y + 55.0, 14.0, MUTED, fonts, false);
@@ -201,7 +207,16 @@ fn draw_panel_header(
         fonts,
         true,
     );
-    let divider_y = panel.y + 114.0;
+    text(
+        &format!("Génération max. {generation_max} · Naissances {births} · Décès {deaths}"),
+        panel.x + PANEL_INSET,
+        panel.y + 124.0,
+        14.0,
+        MUTED,
+        fonts,
+        false,
+    );
+    let divider_y = panel.y + 140.0;
     draw_line(
         panel.x + PANEL_INSET,
         divider_y,
