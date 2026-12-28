@@ -40,8 +40,7 @@ async fn main() {
     loop {
         let dt = get_frame_time().min(0.05);
         if is_key_pressed(KeyCode::Home) { environment.reset_world(); }
-        environment.update(dt);
-        model.update(dt);
+        environment.update(dt); model.update(dt);
 
         let viewport = ui::scene_viewport();
         camera.update(ui::mouse_over_ui(), tool == InteractionMode::Camera, model.position);
@@ -73,11 +72,9 @@ async fn main() {
             selected = (mouse - center).length() < 185.0;
         }
 
-        clear_background(environment.sky_color());
-        set_camera(&camera3d);
+        clear_background(environment.sky_color()); set_camera(&camera3d);
         render::draw_scene(&model, &genome, view, &environment);
         set_default_camera();
-
         let dragging = drag_offset.is_some() && is_mouse_button_down(MouseButton::Left);
         let action = ui::draw_ui(&mut view, &mut tool, &genome, &model, &environment,
             generation, get_time() as f32, selected, dragging);
