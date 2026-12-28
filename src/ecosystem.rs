@@ -540,6 +540,9 @@ impl Ecosystem {
                 } else if agent.hydration < 0.42 && !wet {
                     agent.target = environment.nearest_wet_spot(position);
                     agent.activity = Activity::SeekingWater;
+                } else if agent.energy < 18.0 && agent.hunger < 0.75 {
+                    agent.activity = Activity::Resting;
+                    agent.target = position;
                 } else if agent.hunger > 0.28 || agent.energy < 62.0 {
                     let light_factor = if environment.day { 1.0 } else { 0.62 };
                     let vision_range = (4.0 + agent.genome.eye_sensitivity * 8.0)
@@ -564,8 +567,6 @@ impl Ecosystem {
                         );
                         agent.target = position + wander * 3.0;
                     }
-                } else if agent.energy < 24.0 {
-                    agent.activity = Activity::Resting;
                 } else {
                     agent.activity = Activity::Exploring;
                     let wander = vec2((self.elapsed * 0.3 + agent.id as f32).sin(),
@@ -587,7 +588,14 @@ impl Ecosystem {
                 1.0
             };
             let speed = base_speed * hunt_drive;
-            let current_activity = if desired.length_squared() > 0.01 { 1.0 } else { 0.28 };
+            let resting = agent.activity == Activity::Resting;
+            let current_activity = if desired.length_squared() > 0.01 {
+                1.0
+            } else if resting {
+                0.05
+            } else {
+                0.28
+            };
             let oxygen_efficiency = 0.72 + agent.genome.lung_capacity * 0.28;
             let cost = 0.016 * agent.genome.metabolic_rate
                 * agent.genome.body_size.powi(2)
@@ -595,7 +603,8 @@ impl Ecosystem {
                 * (1.0 + current_activity * 0.65)
                 / oxygen_efficiency;
             let predation_cost = strike_risk * 0.42 * dt;
-            agent.energy = (agent.energy - cost * dt - predation_cost).clamp(0.0, 100.0);
+            let recovery = if resting { 0.42 * dt } else { 0.0 };
+            agent.energy = (agent.energy - cost * dt - predation_cost + recovery).clamp(0.0, 100.0);
             agent.hunger = (agent.hunger + (0.005 + agent.genome.hunger_drive * 0.008) * dt).clamp(0.0, 1.0);
             if wet {
                 agent.hydration = (agent.hydration + (0.20 + agent.genome.skin_perm * 0.17) * dt).clamp(0.0, 1.0);
@@ -1009,5 +1018,28 @@ mod feeding_tests {
                 .count(),
             1
         );
+    }
+}
+
+
+#[cfg(test)]
+mod resting_tests {
+    use super::*;
+
+    #[test]
+    fn exhausted_but_hydrated_agent_enters_rest_and_recovers_energy() {
+        let blueprint = Blueprint::load();
+        let mut world = Ecosystem::new(&blueprint);
+        let selected_id = world.selected_id;
+        let selected_index = world.agents.iter().position(|agent| agent.id == selected_id).unwrap();
+        world.agents[selected_index].energy = 8.0;
+        world.agents[selected_index].hunger = 0.2;
+        world.agents[selected_index].hydration = 0.95;
+
+        world.update_behaviour(1.0, None);
+
+        let agent = world.selected().unwrap();
+        assert_eq!(agent.activity, Activity::Resting);
+        assert!(agent.energy > 8.0);
     }
 }
