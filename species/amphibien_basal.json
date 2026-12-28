@@ -1,0 +1,38 @@
+{
+  "species": "Salamandra salamandra",
+  "proportions": {
+    "trunk_length": 1.8,
+    "trunk_radius": 0.39,
+    "head_length": 0.78,
+    "head_radius": 0.30,
+    "tail_length": 1.65,
+    "tail_segments": 14,
+    "spine_segments": 9,
+    "rib_pairs": 7,
+    "foot_spread": 0.22
+  },
+  "joint_limits": [
+    { "joint": "shoulder", "min_deg": -35.0, "max_deg": 75.0 },
+    { "joint": "elbow", "min_deg": 0.0, "max_deg": 115.0 },
+    { "joint": "hip", "min_deg": -30.0, "max_deg": 85.0 },
+    { "joint": "knee", "min_deg": 0.0, "max_deg": 125.0 },
+    { "joint": "ankle", "min_deg": -25.0, "max_deg": 45.0 }
+  ],
+  "hierarchy": [
+    { "name": "Crane", "parent": null, "region": "tete" },
+    { "name": "Mandibule", "parent": "Crane", "region": "tete" },
+    { "name": "Colonne", "parent": null, "region": "tronc" },
+    { "name": "Vertebre", "parent": "Colonne", "region": "tronc" },
+    { "name": "Cote", "parent": "Vertebre", "region": "tronc" },
+    { "name": "Bassin", "parent": "Colonne", "region": "bassin" },
+    { "name": "Omoplate", "parent": "Colonne", "region": "membre_avant" },
+    { "name": "Humerus", "parent": "Omoplate", "region": "membre_avant" },
+    { "name": "Radius", "parent": "Humerus", "region": "membre_avant" },
+    { "name": "Ulna", "parent": "Humerus", "region": "membre_avant" },
+    { "name": "Femur", "parent": "Bassin", "region": "membre_arriere" },
+    { "name": "Tibia", "parent": "Femur", "region": "membre_arriere" },
+    { "name": "Fibula", "parent": "Femur", "region": "membre_arriere" },
+    { "name": "Phalange", "parent": "Radius", "region": "doigts" },
+    { "name": "Queue", "parent": "Colonne", "region": "queue" }
+  ]
+}

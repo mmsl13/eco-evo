@@ -1,63 +1,53 @@
+mod anatomy;
+mod blueprint;
+mod camera;
+mod ecosystem;
+mod genome;
+mod render;
+mod ui;
+
 use macroquad::prelude::*;
-use rapier2d::prelude::*;
+use anatomy::Salamander3D;
+use blueprint::Blueprint;
+use camera::OrbitCamera;
+use ecosystem::Environment;
+use genome::Genome;
+use ui::ViewMode;
 
-#[macroquad::main("Eco-Evo")]
+fn window_conf() -> Conf {
+    Conf { window_title: "ECO-EVO | Salamandre 3D".into(), window_width: 1280, window_height: 800, ..Default::default() }
+}
+
+#[macroquad::main(window_conf)]
 async fn main() {
-    // 1. Monde physique Rapier2D
-    let gravity = vector![0.0, 9.81 * 40.0];
-    let integration_parameters = IntegrationParameters::default();
-    let mut physics_pipeline = PhysicsPipeline::new();
-    let mut island_manager = IslandManager::new();
-    let mut broad_phase = DefaultBroadPhase::new();
-    let mut narrow_phase = NarrowPhase::new();
-    let mut rigid_body_set = RigidBodySet::new();
-    let mut collider_set = ColliderSet::new();
-    let mut impulse_joint_set = ImpulseJointSet::new();
-    let mut multibody_joint_set = MultibodyJointSet::new();
-    let mut ccd_solver = CCDSolver::new();
+    let blueprint = Blueprint::load();
+    let mut genome = Genome::default_salamander();
+    let mut generation = 0_u64;
+    let mut model = Salamander3D::new(&genome, &blueprint);
+    let mut camera = OrbitCamera::default();
+    let mut environment = Environment::default();
+    let mut view = ViewMode::Skin;
 
-    // 2. Le sol
-    let ground = ColliderBuilder::cuboid(400.0, 20.0)
-        .translation(vector![400.0, 500.0])
-        .build();
-    collider_set.insert(ground);
-
-    // 3. Un premier "os" qui tombe
-    let rigid_body = RigidBodyBuilder::dynamic()
-        .translation(vector![400.0, 100.0])
-        .build();
-    let collider = ColliderBuilder::cuboid(25.0, 10.0).restitution(0.3).build();
-    let body_handle = rigid_body_set.insert(rigid_body);
-    collider_set.insert_with_parent(collider, body_handle, &mut rigid_body_set);
-
-    // 4. Boucle principale
     loop {
-        physics_pipeline.step(
-            &gravity,
-            &integration_parameters,
-            &mut island_manager,
-            &mut broad_phase,
-            &mut narrow_phase,
-            &mut rigid_body_set,
-            &mut collider_set,
-            &mut impulse_joint_set,
-            &mut multibody_joint_set,
-            &mut ccd_solver,
-            None,
-            &(),
-            &(),
-        );
-
-        clear_background(Color::from_rgba(25, 28, 35, 255));
-
-        // Dessin du sol
-        draw_rectangle(0.0, 480.0, 800.0, 40.0, DARKGRAY);
-
-        // Dessin de l'os
-        let body = &rigid_body_set[body_handle];
-        let pos = body.translation();
-        draw_rectangle(pos.x - 25.0, pos.y - 10.0, 50.0, 20.0, GREEN);
-
+        let dt = get_frame_time().min(0.05);
+        if is_key_pressed(KeyCode::Home) { environment.reset_world(); }
+        environment.update(dt);
+        model.update(dt);
+        camera.update(ui::mouse_over_ui());
+        set_camera(&camera.to_camera());
+        render::draw_scene(&model, &genome, view, &environment);
+        let action = ui::draw_ui(&mut view, &genome, generation, &model.species, get_time() as f32, environment.day);
+        if action.toggle_day { environment.toggle_day_night(); }
+        if action.mutate {
+            genome.mutate();
+            generation += 1;
+            model = Salamander3D::new(&genome, &blueprint);
+        }
+        if action.crossover {
+            genome = Genome::crossover(&genome, &Genome::default_salamander());
+            generation += 1;
+            model = Salamander3D::new(&genome, &blueprint);
+        }
         next_frame().await;
     }
 }
