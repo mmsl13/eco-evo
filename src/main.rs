@@ -14,7 +14,6 @@ use ecosystem::Environment;
 use genome::Genome;
 use macroquad::prelude::*;
 use ui::{InteractionMode, ViewMode};
-
 fn window_conf() -> Conf {
     Conf {
         window_title: "ECO-EVO | Anatomie interactive".into(),
