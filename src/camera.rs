@@ -19,10 +19,11 @@ impl OrbitCamera {
         *self = Self::default();
     }
 
-    pub fn update(&mut self, pointer_over_ui: bool, active: bool) {
+    pub fn update(&mut self, pointer_over_ui: bool, active: bool, specimen_position: Vec3) {
         if active && !pointer_over_ui {
             if is_key_pressed(KeyCode::R) || is_mouse_button_pressed(MouseButton::Right) {
                 self.reset();
+                self.target = specimen_position + vec3(0.0, 0.72, 0.0);
             }
             if is_mouse_button_down(MouseButton::Left) {
                 let delta = mouse_delta_position();
