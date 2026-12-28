@@ -1,41 +1,86 @@
-use macroquad::prelude::*;
-use crate::{
-    anatomy::{Bone3D, Salamander3D},
-    ecosystem::Environment,
-    scenery::Scenery,
-    organs,
-    nervous,
-    genome::Genome,
-    ui::ViewMode,
-};
+use crate::camera::world_to_screen;
+use crate::ecosystem::Ecosystem;
 
-pub fn draw_scene(model: &Salamander3D, genome: &Genome, view: ViewMode, env: &Environment, scenery: &Scenery, camera_position: Vec3) {
-    scenery.draw(env, camera_position);
+/// Scène complète : un seul décor, puis les 20 individus dans le plan physique X/Z.
+pub fn draw_population(world: &Ecosystem, view: ViewMode, scenery: &Scenery, camera_position: Vec3) {
+    scenery.draw(&world.environment, camera_position);
 
-    // Toutes les pièces de l'animal partagent le même transform : le mode Saisir
-    // déplace réellement le spécimen sans déplacer son habitat.
-    unsafe {
-        get_internal_gl().quad_gl.push_model_matrix(Mat4::from_translation(model.position));
+    for agent in &world.agents {
+        let selected = agent.id == world.selected_id;
+        let model = &agent.model;
+        let genome = &agent.genome;
+        let yaw = std::f32::consts::PI - agent.heading;
+        unsafe {
+            get_internal_gl().quad_gl.push_model_matrix(
+                Mat4::from_translation(model.position) * Mat4::from_rotation_y(yaw),
+            );
+        }
+
+        if selected {
+            match view {
+                ViewMode::Skin => draw_skin(model, genome, &world.environment),
+                ViewMode::Skeleton => draw_skeleton(model, &world.environment),
+                ViewMode::Blood => draw_blood(model, &world.environment),
+                ViewMode::Respiratory => {
+                    organs::draw_lungs(model, genome, &world.environment);
+                    organs::draw_translucent_body(model, &world.environment);
+                }
+                ViewMode::Digestive => {
+                    organs::draw_digestive(model, &world.environment);
+                    organs::draw_translucent_body(model, &world.environment);
+                }
+                ViewMode::Nervous => {
+                    nervous::draw_system(model, &world.environment);
+                    organs::draw_translucent_body(model, &world.environment);
+                }
+            }
+        } else {
+            draw_skin(model, genome, &world.environment);
+        }
+        unsafe {
+            get_internal_gl().quad_gl.pop_model_matrix();
+        }
     }
-    match view {
-        ViewMode::Skin => draw_skin(model, genome, env),
-        ViewMode::Skeleton => draw_skeleton(model, env),
-        ViewMode::Blood => draw_blood(model, env),
-        ViewMode::Respiratory => {
-            organs::draw_lungs(model, env);
-            organs::draw_translucent_body(model, env);
-        }
-        ViewMode::Digestive => {
-            organs::draw_digestive(model, env);
-            organs::draw_translucent_body(model, env);
-        }
-        ViewMode::Nervous => {
-            nervous::draw_system(model, env);
-            organs::draw_translucent_body(model, env);
-        }
+
+    // Proies et œufs ont leur propre position dans le plan du sol.
+    for prey in &world.prey {
+        let radius = if prey.kind == crate::ecosystem::PreyKind::Worm { 0.10 } else { 0.075 };
+        ellipsoid(vec3(prey.position.x, 0.13, prey.position.y), vec3(radius * 1.6, radius, radius), prey.kind.color());
     }
-    unsafe {
-        get_internal_gl().quad_gl.pop_model_matrix();
+    for egg in &world.eggs {
+        ellipsoid(vec3(egg.position.x, 0.16, egg.position.y), vec3(0.18, 0.12, 0.14), Color::new(0.93, 0.83, 0.55, 1.0));
+    }
+}
+
+/// Indicateurs en coordonnées écran, dessinés après le retour à la caméra UI.
+pub fn draw_population_indicators(world: &Ecosystem, camera: &Camera3D, viewport: Rect) {
+    for agent in &world.agents {
+        let anchor = agent.model.position + vec3(0.0, 1.58, 0.0);
+        let point = world_to_screen(camera, anchor, viewport);
+        if point.x < viewport.x + 12.0 || point.x > viewport.x + viewport.w - 12.0
+            || point.y < viewport.y + 8.0 || point.y > viewport.y + viewport.h - 18.0
+        {
+            continue;
+        }
+        draw_rectangle(point.x - 18.0, point.y, 36.0, 5.0, Color::new(0.08, 0.10, 0.08, 0.82));
+        let energy_color = if agent.energy > 55.0 {
+            Color::new(0.24, 0.72, 0.38, 1.0)
+        } else if agent.energy > 25.0 {
+            Color::new(0.89, 0.65, 0.20, 1.0)
+        } else {
+            Color::new(0.80, 0.23, 0.20, 1.0)
+        };
+        draw_rectangle(point.x - 18.0, point.y, 36.0 * (agent.energy / 100.0), 5.0, energy_color);
+        draw_text(
+            &format!("{} G{}", agent.activity.symbol(), agent.generation),
+            point.x - 19.0,
+            point.y - 5.0,
+            14.0,
+            WHITE,
+        );
+        if agent.id == world.selected_id {
+            draw_circle_lines(point.x, point.y + 14.0, 22.0, 1.5, Color::new(0.79, 0.39, 0.26, 1.0));
+        }
     }
 }
 
@@ -96,6 +141,9 @@ fn draw_skin(model: &Salamander3D, genome: &Genome, env: &Environment) {
         if model.blink > 0.08 {
             ellipsoid(vec3(-1.24, 1.135 - model.blink * 0.025, side * 0.245), vec3(0.092, 0.075 * model.blink, 0.052), skin);
         }
+    }
+    if model.swimming {
+        draw_aquatic_tail_fold(genome);
     }
 }
 
