@@ -136,13 +136,37 @@ fn draw_skin(model: &Salamander3D, genome: &Genome, env: &Environment) {
     ellipsoid(vec3(-1.42, 0.78, 0.0), vec3(0.28, 0.085, 0.23), belly);
     ellipsoid(vec3(0.10, 0.67, 0.0), vec3(0.72, 0.12, 0.31), belly);
 
-    for i in 0..14 {
-        let t = i as f32 / 14.0;
-        let x = 0.86 + t * 1.66 * phenotype.tail_len;
-        let y = 0.88 - t * 0.32;
-        let radius = (0.23 * (1.0 - t) + 0.018) * phenotype.body_thickness;
-        let sway = (model.time * 2.2 + t * 5.0).sin() * 0.055;
-        ellipsoid(vec3(x, y, sway), vec3(0.16 * (1.0 - t) + 0.075, radius, radius * 0.90), skin);
+    // La peau caudale épouse maintenant les segments Rapier synchronisés ;
+    // plus d'oscillation graphique indépendante du squelette physique.
+    let tail_bones: Vec<_> = model.bones.iter()
+        .filter(|bone| bone.name.starts_with("Queue "))
+        .collect();
+    let tail_count = tail_bones.len().max(1) as f32;
+    for (index, bone) in tail_bones.iter().enumerate() {
+        let axis = bone.end - bone.start;
+        let length = axis.length();
+        let angle = axis.y.atan2(axis.x);
+        let center = (bone.start + bone.end) * 0.5;
+        let progress = (index as f32 + 0.5) / tail_count;
+        let radius = (bone.radius * 8.2).max(0.035)
+            * phenotype.body_thickness;
+        let half_length = (length * 0.72 + radius * 0.35).max(0.075);
+        draw_oriented_ellipsoid(
+            center,
+            vec3(half_length, radius, radius * 0.90),
+            angle,
+            skin,
+        );
+        // Une petite superposition régulière masque les joints entre segments.
+        let dorsal = center + vec3(0.0, radius * 0.20, 0.0);
+        if index + 1 < tail_bones.len() {
+            ellipsoid(
+                dorsal,
+                vec3(half_length * 0.52, radius * 0.78, radius * 0.72),
+                skin,
+            );
+        }
+        let _ = progress;
     }
 
     for bone in &model.bones {
@@ -176,6 +200,18 @@ fn draw_skin(model: &Salamander3D, genome: &Genome, env: &Environment) {
     }
     if model.swimming {
         draw_aquatic_tail_fold(genome);
+    }
+}
+
+fn draw_oriented_ellipsoid(center: Vec3, radii: Vec3, angle: f32, color: Color) {
+    unsafe {
+        get_internal_gl().quad_gl.push_model_matrix(
+            Mat4::from_translation(center) * Mat4::from_rotation_z(angle),
+        );
+    }
+    ellipsoid(Vec3::ZERO, radii, color);
+    unsafe {
+        get_internal_gl().quad_gl.pop_model_matrix();
     }
 }
 
