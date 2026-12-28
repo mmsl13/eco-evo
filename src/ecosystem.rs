@@ -481,13 +481,28 @@ impl Ecosystem {
                     agent.target = environment.nearest_wet_spot(position);
                     agent.activity = Activity::SeekingWater;
                 } else if agent.hunger > 0.28 || agent.energy < 62.0 {
-                    if let Some(target) = prey.iter()
-                        .min_by(|a, b| (a.position - position).length_squared().total_cmp(&(b.position - position).length_squared()))
-                    {
+                    let light_factor = if environment.day { 1.0 } else { 0.62 };
+                    let vision_range = (4.0 + agent.genome.eye_sensitivity * 8.0)
+                        * (0.65 + 0.35 * light_factor);
+                    let vision_range_squared = vision_range * vision_range;
+                    let nearest_prey = prey.iter()
+                        .filter(|candidate| {
+                            (candidate.position - position).length_squared() <= vision_range_squared
+                        })
+                        .min_by(|a, b| {
+                            (a.position - position).length_squared()
+                                .total_cmp(&(b.position - position).length_squared())
+                        });
+                    if let Some(target) = nearest_prey {
                         agent.target = target.position;
                         agent.activity = Activity::Hunting;
                     } else {
                         agent.activity = Activity::Exploring;
+                        let wander = vec2(
+                            (self.elapsed * 0.27 + agent.id as f32).sin(),
+                            (self.elapsed * 0.21 + agent.id as f32 * 0.7).cos(),
+                        );
+                        agent.target = position + wander * 3.0;
                     }
                 } else if agent.energy < 24.0 {
                     agent.activity = Activity::Resting;
@@ -505,7 +520,13 @@ impl Ecosystem {
                 agent.activity = if wet { Activity::Swimming } else { Activity::Exploring };
             }
 
-            let speed = if wet { 2.3 } else { 1.45 };
+            let base_speed = if wet { 2.3 } else { 1.45 };
+            let hunt_drive = if agent.activity == Activity::Hunting {
+                1.0 + agent.genome.aggression * 0.18
+            } else {
+                1.0
+            };
+            let speed = base_speed * hunt_drive;
             let current_activity = if desired.length_squared() > 0.01 { 1.0 } else { 0.28 };
             let oxygen_efficiency = 0.72 + agent.genome.lung_capacity * 0.28;
             let cost = 0.016 * agent.genome.metabolic_rate
