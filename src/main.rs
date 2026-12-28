@@ -108,6 +108,9 @@ async fn main() {
             selected_generation,
             true,
             false,
+            selected.status_label(),
+            world.agent_count(),
+            world.average_energy(),
             &fonts,
             &mut menu_state,
         );

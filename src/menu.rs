@@ -31,6 +31,9 @@ pub fn draw_menu(
     generation: u64,
     selected: bool,
     dragging: bool,
+    activity: &str,
+    population: usize,
+    average_energy: f32,
     fonts: &MenuFonts,
     state: &mut MenuState,
 ) -> UiAction {
@@ -46,9 +49,9 @@ pub fn draw_menu(
     let mouse = vec2(mouse_position().0, mouse_position().1);
     let panel_content = Rect::new(
         panel.x + PANEL_INSET,
-        panel.y + 82.0,
+        panel.y + 126.0,
         panel.w - PANEL_INSET * 2.0,
-        (panel.h - 82.0 - FOOTER_HEIGHT).max(120.0),
+        (panel.h - 126.0 - FOOTER_HEIGHT).max(120.0),
     );
     let (_, wheel_y) = mouse_wheel();
     if panel_content.contains(mouse) && wheel_y.abs() > 0.0 {
@@ -60,7 +63,7 @@ pub fn draw_menu(
     state.scroll_offset = state.scroll_offset.clamp(0.0, max_scroll);
 
     draw_panel(panel, 12.0, WHITE_CARD, BORDER);
-    draw_panel_header(panel, fonts, model);
+    draw_panel_header(panel, fonts, model, activity, population, average_energy);
     draw_scroll_content(
         panel_content, state.scroll_offset, view, tool, genome, model, env,
         generation, selected, fonts, mouse,
@@ -139,10 +142,35 @@ fn draw_viewport_frame(viewport: Rect, fonts: &MenuFonts, model: &Salamander3D, 
     );
 }
 
-fn draw_panel_header(panel: Rect, fonts: &MenuFonts, model: &Salamander3D) {
-    text("Exploration", panel.x + PANEL_INSET, panel.y + 34.0, 22.0, INK, fonts, true);
-    text(&model.species, panel.x + PANEL_INSET, panel.y + 59.0, 14.0, MUTED, fonts, false);
-    let divider_y = panel.y + 72.0;
+fn draw_panel_header(
+    panel: Rect,
+    fonts: &MenuFonts,
+    model: &Salamander3D,
+    activity: &str,
+    population: usize,
+    average_energy: f32,
+) {
+    text("Exploration", panel.x + PANEL_INSET, panel.y + 32.0, 22.0, INK, fonts, true);
+    text(&model.species, panel.x + PANEL_INSET, panel.y + 55.0, 14.0, MUTED, fonts, false);
+    text(
+        &format!("{population} individus · énergie moyenne {average_energy:.0}%"),
+        panel.x + PANEL_INSET,
+        panel.y + 79.0,
+        14.0,
+        MUTED,
+        fonts,
+        false,
+    );
+    text(
+        &format!("Activité : {activity}"),
+        panel.x + PANEL_INSET,
+        panel.y + 101.0,
+        14.0,
+        ACCENT,
+        fonts,
+        true,
+    );
+    let divider_y = panel.y + 114.0;
     draw_line(
         panel.x + PANEL_INSET,
         divider_y,

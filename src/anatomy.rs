@@ -104,10 +104,6 @@ impl Salamander3D {
         }
     }
 
-    pub fn update(&mut self, dt: f32) {
-        self.update_with_traits(dt, 0.68);
-    }
-
     pub fn update_with_traits(&mut self, dt: f32, eye_sensitivity: f32) {
         self.time += dt;
         let period = (5.8 - eye_sensitivity.clamp(0.0, 1.0) * 2.2).max(2.8);

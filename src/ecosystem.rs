@@ -369,10 +369,6 @@ impl Ecosystem {
         self.agents.iter().find(|agent| agent.id == self.selected_id)
     }
 
-    pub fn selected_mut(&mut self) -> Option<&mut SalamanderAgent> {
-        self.agents.iter_mut().find(|agent| agent.id == self.selected_id)
-    }
-
     pub fn select_at(&mut self, position: Vec2, radius: f32) -> Option<u32> {
         let found = self.agents.iter()
             .map(|agent| (agent.id, agent.world_position(&self.bodies)))
