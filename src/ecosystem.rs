@@ -533,7 +533,9 @@ impl Ecosystem {
                     Vec2::ZERO
                 };
                 let desired_velocity = Vector2::new(desired_direction.x * speed, desired_direction.y * speed);
-                let steering = (desired_velocity - velocity) * (5.0 + agent.genome.muscle_force * 6.0);
+                let propulsion = 5.0 + agent.genome.muscle_force * 6.0;
+                let water_drag = if wet { 2.1 } else { 0.55 };
+                let steering = (desired_velocity - velocity) * propulsion - velocity * water_drag;
                 body.add_force(steering, true);
                 if velocity.norm() > 0.04 {
                     agent.heading = velocity.y.atan2(velocity.x);

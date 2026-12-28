@@ -227,17 +227,18 @@ impl PhysicsRig {
 
     /// Générateur central de pattern : alternance des pattes et onde axiale tête-queue.
     pub fn drive_cpg(&self, joints: &mut ImpulseJointSet, time: f32, swimming: bool, muscle_force: f32) {
-        let amplitude = if swimming { 0.58 } else { 0.24 };
-        let frequency = if swimming { 2.15 } else { 3.0 };
+        let tail_amplitude = if swimming { 0.62 } else { 0.085 };
+        let limb_amplitude = if swimming { 0.11 } else { 0.24 };
+        let frequency = if swimming { 2.25 } else { 3.0 };
         let phase = time * frequency;
         let targets = [
-            0.05 * (phase * 0.5).sin(),
-            if swimming { amplitude * (phase - 0.25).sin() } else { 0.08 * (phase * 0.6).sin() },
-            if swimming { amplitude * (phase - 0.95).sin() } else { 0.04 * (phase * 0.6 - 0.6).sin() },
-            amplitude * (phase).sin(),
-            -amplitude * (phase).sin(),
-            amplitude * (phase + std::f32::consts::PI).sin(),
-            -amplitude * (phase + std::f32::consts::PI).sin(),
+            0.035 * (phase * 0.5).sin(),
+            tail_amplitude * (phase - 0.25).sin(),
+            tail_amplitude * (phase - 0.95).sin(),
+            limb_amplitude * phase.sin(),
+            -limb_amplitude * phase.sin(),
+            limb_amplitude * (phase + std::f32::consts::PI).sin(),
+            -limb_amplitude * (phase + std::f32::consts::PI).sin(),
         ];
         for (index, handle) in self.joints.iter().enumerate() {
             if let Some(joint) = joints.get_mut(*handle) {

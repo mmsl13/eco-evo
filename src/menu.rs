@@ -346,7 +346,11 @@ fn system_info(view: ViewMode, genome: &Genome, model: &Salamander3D, env: &Envi
     match view {
         ViewMode::Skin => SystemInfo {
             title: "PEAU / TÉGUMENT",
-            description: format!("{}La peau humide protège l’animal et participe aux échanges gazeux. Les taches et la pigmentation sont liées au génome.", selection_prefix(selected)),
+            description: if model.swimming {
+                format!("{}La peau humide protège l’animal et participe aux échanges gazeux. En nage, le pli cutané caudal dorsoventral se déploie ; la queue fournit l’essentiel de la propulsion par ondulation latérale.", selection_prefix(selected))
+            } else {
+                format!("{}La peau humide protège l’animal et participe aux échanges gazeux. Les taches et la pigmentation sont liées au génome. Le pli caudal se plaque au corps hors de l’eau.", selection_prefix(selected))
+            },
             value: format!("Vert {:.2} · Jaune {:.2} · Perm. {:.2} · Taches {:.0}", genome.skin_green, genome.skin_yellow, genome.skin_perm, genome.spots),
         },
         ViewMode::Skeleton => SystemInfo {
