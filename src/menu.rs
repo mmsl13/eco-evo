@@ -7,7 +7,7 @@ use crate::{
     ui::{InteractionMode, UiAction, ViewMode},
 };
 
-/// Menu permanent : rendu explicitement en Camera2D plein écran après la scène 3D.
+/// Menu permanent dessine dans le repere ecran 2D standard, apres la scene 3D.
 pub fn draw_menu(
     view: &mut ViewMode,
     tool: &mut InteractionMode,
@@ -19,9 +19,9 @@ pub fn draw_menu(
     selected: bool,
     dragging: bool,
 ) -> UiAction {
-    let screen = Rect::new(0.0, 0.0, screen_width(), screen_height());
-    let menu_camera = Camera2D::from_display_rect(screen);
-    set_camera(&menu_camera);
+    // La camera 2D par defaut de Macroquad utilise les coordonnees ecran
+    // (origine en haut a gauche). from_display_rect inversait le texte verticalement.
+    set_default_camera();
 
     let mut action = UiAction {
         mutate: false,
