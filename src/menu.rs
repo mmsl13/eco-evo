@@ -268,6 +268,10 @@ struct SystemInfo {
     value: String,
 }
 
+fn selection_prefix(selected: bool) -> &'static str {
+    if selected { "Spécimen sélectionné. " } else { "" }
+}
+
 fn system_info(view: ViewMode, genome: &Genome, model: &Salamander3D, env: &Environment, selected: bool) -> SystemInfo {
     match view {
         ViewMode::Skin => SystemInfo {
