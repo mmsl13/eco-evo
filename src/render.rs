@@ -199,7 +199,7 @@ fn draw_skin(model: &Salamander3D, genome: &Genome, env: &Environment) {
         }
     }
     if model.swimming {
-        draw_aquatic_tail_fold(genome);
+        draw_aquatic_tail_fold(phenotype.tail_len);
     }
 }
 
@@ -215,8 +215,8 @@ fn draw_oriented_ellipsoid(center: Vec3, radii: Vec3, angle: f32, color: Color) 
     }
 }
 
-fn draw_aquatic_tail_fold(genome: &Genome) {
-    let tail = genome.tail_len.clamp(0.65, 1.45);
+fn draw_aquatic_tail_fold(tail_len: f32) {
+    let tail = tail_len.clamp(0.65, 1.45);
     let start = 1.02;
     let end = start + 1.62 * tail;
     // Une nageoire caudale est dorsale/ventrale et se rétrécit vers le bout :
