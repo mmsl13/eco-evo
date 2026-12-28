@@ -61,7 +61,14 @@ fn draw_biotope(env: &Environment) {
 fn draw_skin(model: &Salamander3D, genome: &Genome, env: &Environment) {
     let p = genome.express();
     let f = env.ambient_factor();
-    let skin = shade(p.skin_color, f);
+    let wetness = (p.skin_perm * env.humidity).clamp(0.0, 1.0);
+    let skin_tint = Color::new(
+        (p.skin_color.r + 0.025 * wetness).min(1.0),
+        (p.skin_color.g + 0.035 * wetness).min(1.0),
+        (p.skin_color.b + 0.045 * wetness).min(1.0),
+        1.0,
+    );
+    let skin = shade(skin_tint, f);
     let belly = shade(Color::new(0.40, 0.49, 0.26, 1.0), f);
     let spot = shade(Color::new(0.025, 0.075, 0.035, 1.0), f);
     ellipsoid(vec3(0.05, 0.91, 0.0), vec3(1.02, 0.36 * p.body_thickness, 0.39 * p.body_thickness), skin);
@@ -104,7 +111,11 @@ fn draw_skeleton(model: &Salamander3D, env: &Environment) {
         ellipsoid(vec3(-1.22, 1.04, side * 0.235), vec3(0.10, 0.09, 0.05), shade(Color::new(0.22, 0.20, 0.16, 1.0), env.ambient_factor()));
     }
     for b in &model.bones {
-        let c = if b.region == "tronc" { shade(Color::new(0.76, 0.68, 0.52, 1.0), env.ambient_factor()) } else { bone };
+        let c = if b.region == "tronc" && b.parent.as_deref() == Some("Colonne") {
+            shade(Color::new(0.76, 0.68, 0.52, 1.0), env.ambient_factor())
+        } else {
+            bone
+        };
         draw_bone(b, c);
         ellipsoid(b.start, vec3(0.035, 0.035, 0.035), joint);
         ellipsoid(b.end, vec3(0.030, 0.030, 0.030), joint);
