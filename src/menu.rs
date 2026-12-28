@@ -210,7 +210,11 @@ fn draw_scroll_content(
 
     let info = system_info(*view, genome, model, env, selected);
     let description_lines = wrap_lines(&info.description, &fonts.regular, 16.0, width - 36.0);
-    let info_height = 102.0 + description_lines.len() as f32 * 23.0 + 34.0;
+    let value_lines = wrap_lines(&info.value, &fonts.regular, 14.0, width - 36.0);
+    let info_height = 102.0
+        + description_lines.len() as f32 * 23.0
+        + 34.0
+        + value_lines.len() as f32 * 19.0;
     let info_rect = Rect::new(x, y, width, info_height);
     if is_visible(info_rect, clip) {
         draw_card(info_rect);
@@ -221,10 +225,9 @@ fn draw_scroll_content(
             line_y += 23.0;
         }
         text("MESURE / PARAMÈTRE", x + 18.0, line_y + 7.0, 14.0, MUTED, fonts, true);
-        let value_lines = wrap_lines(&info.value, &fonts.regular, 14.0, width - 36.0);
         line_y += 30.0;
-        for line in value_lines {
-            text(&line, x + 18.0, line_y, 14.0, INK, fonts, false);
+        for line in &value_lines {
+            text(line, x + 18.0, line_y, 14.0, INK, fonts, false);
             line_y += 19.0;
         }
     }
