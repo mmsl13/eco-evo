@@ -14,7 +14,7 @@ use blueprint::Blueprint;
 use camera::{screen_to_ground, OrbitCamera};
 use ecosystem::Ecosystem;
 use macroquad::prelude::*;
-use ui::{InteractionMode, MenuFonts, MenuState, ViewMode};
+use ui::{IndividualStatus, InteractionMode, MenuFonts, MenuState, ViewMode};
 
 fn window_conf() -> Conf {
     Conf {
@@ -111,6 +111,14 @@ async fn main() {
             selected.status_label(),
             world.agent_count(),
             world.average_energy(),
+            IndividualStatus {
+                energy: selected.energy,
+                hunger: selected.hunger,
+                hydration: selected.hydration,
+                age: selected.age,
+                heart_bpm: selected.heart_bpm,
+                swimming: selected.swimming,
+            },
             &fonts,
             &mut menu_state,
         );

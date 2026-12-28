@@ -5,7 +5,7 @@ use crate::{
     ecosystem::Environment,
     genome::Genome,
     ui::{
-        InteractionMode, MenuFonts, MenuState, UiAction, ViewMode,
+        IndividualStatus, InteractionMode, MenuFonts, MenuState, UiAction, ViewMode,
         APP_MARGIN, TOP_BAR_HEIGHT, panel_rect, scene_viewport,
     },
 };
@@ -34,6 +34,7 @@ pub fn draw_menu(
     activity: &str,
     population: usize,
     average_energy: f32,
+    status: IndividualStatus,
     fonts: &MenuFonts,
     state: &mut MenuState,
 ) -> UiAction {
@@ -66,7 +67,7 @@ pub fn draw_menu(
     draw_panel_header(panel, fonts, model, activity, population, average_energy);
     draw_scroll_content(
         panel_content, state.scroll_offset, view, tool, genome, model, env,
-        generation, selected, fonts, mouse,
+        generation, selected, status, fonts, mouse,
     );
     draw_panel_footer(panel, fonts, env, mouse, &mut action);
     draw_scroll_indicator(panel_content, content_height, panel_content.h, state.scroll_offset);
@@ -191,6 +192,7 @@ fn draw_scroll_content(
     env: &Environment,
     generation: u64,
     selected: bool,
+    status: IndividualStatus,
     fonts: &MenuFonts,
     mouse: Vec2,
 ) {
@@ -265,33 +267,68 @@ fn draw_scroll_content(
     }
     y += info_height + CONTENT_GAP;
 
-    let genome_height = 145.0;
-    let genome_rect = Rect::new(x, y, width, genome_height);
-    if is_visible(genome_rect, clip) {
-        draw_card(genome_rect);
-        text("Génome", x + 18.0, y + 28.0, 18.0, INK, fonts, true);
-        text(&format!("Génération {generation}"), x + 18.0, y + 53.0, 14.0, MUTED, fonts, false);
+    let biology_height = 150.0;
+    let biology_rect = Rect::new(x, y, width, biology_height);
+    if is_visible(biology_rect, clip) {
+        draw_card(biology_rect);
+        text("État biologique", x + 18.0, y + 28.0, 18.0, INK, fonts, true);
         draw_stat(
-            x + 18.0, y + 82.0,
-            "Fémur", &format!("{:.2}", genome.femur_len),
-            "Tibia", &format!("{:.2}", genome.shin_len),
+            x + 18.0, y + 62.0,
+            "Énergie", &format!("{:.0}%", status.energy),
+            "Faim", &format!("{:.0}%", status.hunger * 100.0),
             fonts,
         );
         draw_stat(
-            x + 18.0, y + 111.0,
-            "Force", &format!("{:.2}", genome.muscle_force),
-            "Pigment", &format!("{:.2}", genome.skin_green),
+            x + 18.0, y + 86.0,
+            "Hydrat.", &format!("{:.0}%", status.hydration * 100.0),
+            "Âge", &format!("{:.0} s", status.age),
+            fonts,
+        );
+        draw_stat(
+            x + 18.0, y + 110.0,
+            "Cœur", &format!("{:.0} bpm", status.heart_bpm),
+            "Milieu", if status.swimming { "Eau" } else { "Terre" },
             fonts,
         );
         text(
-            &format!("Perméabilité {:.2}   Taches {:.0}", genome.skin_perm, genome.spots),
+            &format!("Génération {generation}"),
             x + 18.0,
-            y + 134.0,
+            y + 137.0,
             14.0,
             MUTED,
             fonts,
             false,
         );
+    }
+    y += biology_height + CONTENT_GAP;
+
+    let genome_height = 258.0;
+    let genome_rect = Rect::new(x, y, width, genome_height);
+    if is_visible(genome_rect, clip) {
+        draw_card(genome_rect);
+        text("Génome · 18 allèles", x + 18.0, y + 28.0, 18.0, INK, fonts, true);
+        let rows = [
+            ("Fémur", genome.femur_len, "Tibia", genome.shin_len),
+            ("Corps", genome.body_size, "Queue", genome.tail_len),
+            ("Vert", genome.skin_green, "Jaune", genome.skin_yellow),
+            ("Perméabilité", genome.skin_perm, "Taches", genome.spots),
+            ("Épaisseur", genome.body_thickness, "Force", genome.muscle_force),
+            ("Métabolisme", genome.metabolic_rate, "Poumons", genome.lung_capacity),
+            ("Venin", genome.venom_potency, "Yeux", genome.eye_sensitivity),
+            ("Agressivité", genome.aggression, "Faim", genome.hunger_drive),
+            ("Peur", genome.fear_predators, "Diurnalité", genome.activity_diurnal),
+        ];
+        for (index, (left_name, left_value, right_name, right_value)) in rows.into_iter().enumerate() {
+            draw_stat(
+                x + 18.0,
+                y + 58.0 + index as f32 * 21.0,
+                left_name,
+                &format!("{left_value:.2}"),
+                right_name,
+                &format!("{right_value:.2}"),
+                fonts,
+            );
+        }
     }
 }
 
@@ -562,7 +599,8 @@ fn measure_content_height(fonts: &MenuFonts, width: f32, view: ViewMode, model: 
     let info = system_info(view, genome, model, env, selected);
     let lines = wrap_lines(&info.description, &fonts.regular, 16.0, width - 36.0).len() as f32;
     let values = wrap_lines(&info.value, &fonts.regular, 14.0, width - 36.0).len() as f32;
-    28.0 + 44.0 + 60.0 + 28.0 + 6.0 * 46.0 + 6.0 + 102.0 + lines * 23.0 + 34.0 + values * 19.0 + CONTENT_GAP + 145.0 + 16.0
+    28.0 + 44.0 + 60.0 + 28.0 + 6.0 * 46.0 + 6.0 + 102.0 + lines * 23.0 + 34.0 + values * 19.0
+        + CONTENT_GAP + 150.0 + CONTENT_GAP + 258.0 + 16.0
 }
 
 fn is_visible(rect: Rect, clip: Rect) -> bool {
