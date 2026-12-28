@@ -5,6 +5,7 @@ mod ecosystem;
 mod genome;
 mod render;
 mod ui;
+mod menu;
 
 use anatomy::Salamander3D;
 use blueprint::Blueprint;
@@ -76,7 +77,7 @@ async fn main() {
         render::draw_scene(&model, &genome, view, &environment);
         set_default_camera();
         let dragging = drag_offset.is_some() && is_mouse_button_down(MouseButton::Left);
-        let action = ui::draw_ui(&mut view, &mut tool, &genome, &model, &environment,
+        let action = menu::draw_menu(&mut view, &mut tool, &genome, &model, &environment,
             generation, get_time() as f32, selected, dragging);
 
         if action.toggle_day { environment.toggle_day_night(); }
