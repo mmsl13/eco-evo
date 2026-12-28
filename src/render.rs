@@ -2,16 +2,15 @@ use macroquad::prelude::*;
 use crate::{
     anatomy::{Bone3D, Salamander3D},
     ecosystem::Environment,
+    scenery::Scenery,
     organs,
     nervous,
     genome::Genome,
     ui::ViewMode,
 };
 
-pub fn draw_scene(model: &Salamander3D, genome: &Genome, view: ViewMode, env: &Environment) {
-    draw_terrain(env);
-    draw_lake(env);
-    draw_biotope(env);
+pub fn draw_scene(model: &Salamander3D, genome: &Genome, view: ViewMode, env: &Environment, scenery: &Scenery, camera_position: Vec3) {
+    scenery.draw(env.day, env.elapsed, camera_position);
 
     // Toutes les pièces de l'animal partagent le même transform : le mode Saisir
     // déplace réellement le spécimen sans déplacer son habitat.
@@ -37,92 +36,6 @@ pub fn draw_scene(model: &Salamander3D, genome: &Genome, view: ViewMode, env: &E
     }
     unsafe {
         get_internal_gl().quad_gl.pop_model_matrix();
-    }
-}
-
-fn draw_terrain(env: &Environment) {
-    let light = env.light_direction().normalize();
-    let gravity_factor = (env.gravity / 9.81).clamp(0.7, 1.3);
-    let light_factor = env.ambient_factor() * (0.90 + light.y.abs() * 0.10);
-    let ground = env.ground_color();
-    let color = Color::new(
-        ground.r * light_factor * gravity_factor.min(1.0),
-        ground.g * light_factor,
-        ground.b * light_factor,
-        1.0,
-    );
-    // Un seul plan continu : supprime les triangles et bandes du maillage précédent.
-    draw_plane(
-        vec3(0.0, env.ground_level - 0.025, 0.0),
-        vec2(52.0, 52.0),
-        None,
-        color,
-    );
-
-    let moss = shade(Color::new(0.18, 0.29, 0.13, 1.0), env.ambient_factor());
-    for (x, z, sx, sz) in [
-        (-7.0, -4.0, 2.8, 1.4), (-3.5, 6.0, 2.2, 1.0),
-        (4.0, 5.2, 2.5, 1.4), (9.0, 0.8, 2.0, 1.1),
-        (-9.0, 5.0, 2.2, 1.2), (1.0, -8.0, 2.4, 1.1),
-    ] {
-        ellipsoid(vec3(x, env.ground_level - 0.005, z), vec3(sx, 0.018, sz), moss);
-    }
-}
-
-fn draw_lake(env: &Environment) {
-    let center = vec3(5.3, env.ground_level + 0.012, -5.0);
-    let factor = env.ambient_factor();
-    let shore = shade(Color::new(0.55, 0.48, 0.32, 1.0), factor);
-    let water = shade(Color::new(0.055, 0.27, 0.40, 1.0), factor);
-
-    ellipsoid(center, vec3(5.9, 0.045, 3.8), shore);
-    ellipsoid(
-        center + vec3(0.0, 0.035, 0.0),
-        vec3(5.45, 0.018, 3.34),
-        water,
-    );
-
-    let reflection = shade(Color::new(0.42, 0.69, 0.75, 1.0), factor);
-    for i in 0..7 {
-        let t = i as f32;
-        let x = center.x - 2.6 + t * 0.67;
-        let z = center.z - 1.8 + (t * 1.7 + env.elapsed * 0.25).sin() * 0.35;
-        tube(
-            vec3(x, center.y + 0.057, z),
-            vec3(x + 0.48, center.y + 0.057, z),
-            0.009,
-            reflection,
-        );
-    }
-}
-
-fn draw_biotope(env: &Environment) {
-    let factor = env.ambient_factor();
-    let rock = shade(env.detail_color(), factor);
-    let reed = shade(Color::new(0.19, 0.36, 0.16, 1.0), factor);
-
-    for (x, z, radius) in [
-        (-5.8, -2.7, 0.22), (3.3, 3.2, 0.18), (8.5, -1.5, 0.24),
-        (-7.2, 4.0, 0.17), (10.0, -7.8, 0.20), (-9.0, -6.0, 0.18),
-    ] {
-        ellipsoid(
-            vec3(x, env.ground_level + radius * 0.34, z),
-            vec3(radius * 1.7, radius * 0.34, radius),
-            rock,
-        );
-    }
-
-    for (x, z) in [(1.0, -7.4), (2.1, -8.1), (8.7, -3.2), (9.4, -5.6), (-8.0, 1.5)] {
-        for i in 0..3 {
-            let lean = (i as f32 - 1.0) * 0.055;
-            let height = 0.18 + i as f32 * 0.055;
-            tube(
-                vec3(x, env.ground_level, z),
-                vec3(x + lean, env.ground_level + height, z + lean * 0.4),
-                0.010,
-                reed,
-            );
-        }
     }
 }
 
