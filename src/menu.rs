@@ -67,7 +67,7 @@ pub fn draw_menu(
     state.scroll_offset = state.scroll_offset.clamp(0.0, max_scroll);
 
     draw_panel(panel, 12.0, WHITE_CARD, BORDER);
-    draw_panel_header(panel, fonts, model, activity, population, average_energy);
+    draw_panel_header(panel, fonts, model, activity, population, average_energy, generation_max, births, deaths);
     draw_scroll_content(
         panel_content, state.scroll_offset, view, tool, genome, model, env,
         generation, selected, status, fonts, mouse,
