@@ -55,11 +55,16 @@ async fn main() {
         let mouse = vec2(mx, my);
         let mut manual_target = None;
 
-        // A click near an animal selects it; a click on the ground sends the
-        // selected one to that point. Clicking is disabled over the UI panel.
-        if is_mouse_button_pressed(MouseButton::Left) && viewport.contains(mouse) {
+        // Caméra : le clic gauche reste réservé à l'orbite.
+        // Saisir : cliquer une salamandre la sélectionne, cliquer le sol lui donne une cible.
+        // Infos : cliquer une salamandre change uniquement la sélection.
+        if tool != InteractionMode::Camera
+            && is_mouse_button_pressed(MouseButton::Left)
+            && viewport.contains(mouse)
+        {
             if let Some(hit) = screen_to_ground(&camera3d, mouse, viewport, 0.0) {
-                if world.select_at(vec2(hit.x, hit.z), 1.75).is_none() {
+                let found = world.select_at(vec2(hit.x, hit.z), 1.75);
+                if found.is_none() && tool == InteractionMode::Grab {
                     manual_target = Some(vec2(hit.x, hit.z));
                 }
             }

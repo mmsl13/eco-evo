@@ -45,7 +45,7 @@ pub fn draw_menu(
     let panel = panel_rect();
     let viewport = scene_viewport();
     draw_top_bar(fonts);
-    draw_viewport_frame(viewport, fonts, model, dragging);
+    draw_viewport_frame(viewport, fonts, model, dragging, *tool);
 
     let mouse = vec2(mouse_position().0, mouse_position().1);
     let panel_content = Rect::new(
@@ -106,7 +106,13 @@ fn draw_top_bar(fonts: &MenuFonts) {
     text(label, width - APP_MARGIN - label_width, 32.0, 14.0, MUTED, fonts, true);
 }
 
-fn draw_viewport_frame(viewport: Rect, fonts: &MenuFonts, model: &Salamander3D, dragging: bool) {
+fn draw_viewport_frame(
+    viewport: Rect,
+    fonts: &MenuFonts,
+    model: &Salamander3D,
+    dragging: bool,
+    tool: InteractionMode,
+) {
     // Contour seul : ne jamais peindre le fond du viewport après la scène 3D.
     draw_rounded_outline(viewport, 12.0, 1.5, Color::new(0.78, 0.78, 0.81, 1.0));
 
@@ -138,6 +144,30 @@ fn draw_viewport_frame(viewport: Rect, fonts: &MenuFonts, model: &Salamander3D, 
         viewport.y + 39.0,
         14.0,
         if dragging { ACCENT } else { MUTED },
+        fonts,
+        false,
+    );
+
+    let hint = match tool {
+        InteractionMode::Camera => "Caméra : glisser = orbite · flèches = déplacement · molette = zoom",
+        InteractionMode::Grab => "Saisir : clic salamandre = choisir · clic sol = destination · ZQSD / flèches",
+        InteractionMode::Inspect => "Infos : cliquer une salamandre pour afficher sa fiche",
+    };
+    let hint_width = (measure(hint, fonts, 14.0, false).width + 24.0)
+        .min((viewport.w - 32.0).max(80.0));
+    let hint_rect = Rect::new(
+        viewport.x + 16.0,
+        viewport.y + viewport.h - 48.0,
+        hint_width,
+        32.0,
+    );
+    draw_panel(hint_rect, 8.0, WHITE_CARD, BORDER);
+    text(
+        hint,
+        hint_rect.x + 12.0,
+        hint_rect.y + 21.0,
+        14.0,
+        MUTED,
         fonts,
         false,
     );
