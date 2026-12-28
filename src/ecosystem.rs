@@ -704,6 +704,28 @@ impl Ecosystem {
         }
     }
 
+    /// Crée un œuf issu d'un croisement demandé par l'utilisateur.
+    /// L'éclosion remplace l'individu le moins énergique : la population reste constante.
+    pub fn spawn_manual_offspring(&mut self, genome: Genome, _blueprint: &Blueprint) {
+        let (position, generation) = self.agents
+            .iter()
+            .find(|agent| agent.id == self.selected_id)
+            .map(|agent| {
+                (
+                    agent.world_position(&self.bodies) + vec2(0.8, 0.6),
+                    agent.generation + 1,
+                )
+            })
+            .unwrap_or((vec2(0.0, 0.0), self.generation_max() + 1));
+
+        self.eggs.push(Egg {
+            position,
+            genome,
+            generation,
+            incubation: 2.5,
+        });
+    }
+
     pub fn mutate_generation(&mut self, blueprint: &Blueprint) {
         for index in 0..self.agents.len() {
             let genome = {
