@@ -10,7 +10,7 @@ use crate::{
 };
 
 pub fn draw_scene(model: &Salamander3D, genome: &Genome, view: ViewMode, env: &Environment, scenery: &Scenery, camera_position: Vec3) {
-    scenery.draw(env.day, env.elapsed, camera_position);
+    scenery.draw(env, camera_position);
 
     // Toutes les pièces de l'animal partagent le même transform : le mode Saisir
     // déplace réellement le spécimen sans déplacer son habitat.

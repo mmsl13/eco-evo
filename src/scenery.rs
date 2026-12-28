@@ -1,4 +1,5 @@
 use macroquad::prelude::*;
+use crate::ecosystem::Environment;
 
 const GROUND_Y: f32 = -0.08;
 const LAKE_CENTER: Vec3 = Vec3::new(6.0, GROUND_Y, -18.0);
@@ -57,7 +58,8 @@ impl Scenery {
     }
 
     /// Dessine les maillages conservés. Seules les fines ondulations du lac sont animées.
-    pub fn draw(&self, day: bool, elapsed: f32, camera_position: Vec3) {
+    pub fn draw(&self, env: &Environment, camera_position: Vec3) {
+        let day = env.day;
         unsafe {
             get_internal_gl().quad_gl.push_model_matrix(Mat4::from_translation(camera_position));
         }
@@ -67,7 +69,7 @@ impl Scenery {
         draw_mesh(if day { &self.ground_day } else { &self.ground_night });
         draw_mesh(if day { &self.shore_day } else { &self.shore_night });
         draw_mesh(if day { &self.water_day } else { &self.water_night });
-        draw_ripples(elapsed, day);
+        draw_ripples(env);
         draw_mesh(if day { &self.plants_day } else { &self.plants_night });
         draw_mesh(if day { &self.forest_day } else { &self.forest_night });
     }
@@ -338,10 +340,23 @@ fn append_ellipsoid(vertices: &mut Vec<Vertex>, indices: &mut Vec<u16>, center: 
     }
 }
 
-fn draw_ripples(time: f32, day: bool) {
-    let color = if day { Color::new(0.55, 0.81, 0.87, 0.52) } else { Color::new(0.27, 0.49, 0.61, 0.62) };
+fn draw_ripples(env: &Environment) {
+    let base = if env.day {
+        Color::new(0.55, 0.81, 0.87, 0.52)
+    } else {
+        Color::new(0.27, 0.49, 0.61, 0.62)
+    };
+    let ambient = mix_color(base, env.detail_color(), 0.06);
+    let color = mix_color(ambient, env.ground_color(), 0.025);
+    let gravity_speed = (env.gravity / 9.81).clamp(0.5, 1.5);
+    let wave_speed = 0.35 * gravity_speed * (0.85 + env.humidity * 0.18);
+    let y = env.ground_level + 0.027;
+    let light = env.light_direction().normalize();
+    let alpha = (0.35 + env.humidity * 0.30) * (0.85 + light.y.abs() * 0.15);
+    let ripple_color = Color::new(color.r, color.g, color.b, alpha.clamp(0.0, 0.8));
+
     for ripple in 0..9 {
-        let phase = time * 0.35 + ripple as f32 * 0.73;
+        let phase = env.elapsed * wave_speed + ripple as f32 * 0.73;
         let radius_x = 0.35 + phase.rem_euclid(1.0) * 1.1;
         let radius_z = radius_x * 0.52;
         let cx = LAKE_CENTER.x - 6.0 + (ripple % 3) as f32 * 5.2;
@@ -350,9 +365,9 @@ fn draw_ripples(time: f32, day: bool) {
             let a0 = std::f32::consts::TAU * segment as f32 / 24.0;
             let a1 = std::f32::consts::TAU * (segment + 1) as f32 / 24.0;
             draw_line_3d(
-                vec3(cx + radius_x * a0.cos(), GROUND_Y + 0.027, cz + radius_z * a0.sin()),
-                vec3(cx + radius_x * a1.cos(), GROUND_Y + 0.027, cz + radius_z * a1.sin()),
-                color,
+                vec3(cx + radius_x * a0.cos(), y, cz + radius_z * a0.sin()),
+                vec3(cx + radius_x * a1.cos(), y, cz + radius_z * a1.sin()),
+                ripple_color,
             );
         }
     }
