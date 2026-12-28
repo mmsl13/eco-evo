@@ -7,7 +7,7 @@ use crate::{
     ui::{InteractionMode, UiAction, ViewMode},
 };
 
-/// Menu permanent : rendu explicitement en Camera2D plein écran après la scène 3D.
+/// Menu permanent dessine dans le repere ecran 2D standard, apres la scene 3D.
 pub fn draw_menu(
     view: &mut ViewMode,
     tool: &mut InteractionMode,
