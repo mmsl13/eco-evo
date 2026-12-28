@@ -4,6 +4,9 @@ mod camera;
 mod ecosystem;
 mod genome;
 mod render;
+mod organs;
+mod nervous;
+mod scenery;
 mod ui;
 mod menu;
 
@@ -35,6 +38,7 @@ async fn main() {
     let mut model = Salamander3D::new(&genome, &blueprint);
     let mut camera = OrbitCamera::default();
     let mut environment = Environment::default();
+    let scenery = scenery::Scenery::new();
     let mut view = ViewMode::Skin;
     let mut tool = InteractionMode::Camera;
     let mut selected = false;
@@ -77,7 +81,7 @@ async fn main() {
         clear_background(ui::APP_BACKGROUND);
         draw_rectangle(viewport.x, viewport.y, viewport.w, viewport.h, environment.sky_color());
         set_camera(&camera3d);
-        render::draw_scene(&model, &genome, view, &environment);
+        render::draw_scene(&model, &genome, view, &environment, &scenery, camera3d.position);
         set_default_camera();
         let dragging = drag_offset.is_some() && is_mouse_button_down(MouseButton::Left);
         let action = menu::draw_menu(

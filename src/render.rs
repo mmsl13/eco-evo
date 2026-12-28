@@ -2,14 +2,15 @@ use macroquad::prelude::*;
 use crate::{
     anatomy::{Bone3D, Salamander3D},
     ecosystem::Environment,
+    scenery::Scenery,
+    organs,
+    nervous,
     genome::Genome,
     ui::ViewMode,
 };
 
-pub fn draw_scene(model: &Salamander3D, genome: &Genome, view: ViewMode, env: &Environment) {
-    draw_terrain(env);
-    draw_lake(env);
-    draw_biotope(env);
+pub fn draw_scene(model: &Salamander3D, genome: &Genome, view: ViewMode, env: &Environment, scenery: &Scenery, camera_position: Vec3) {
+    scenery.draw(env, camera_position);
 
     // Toutes les pièces de l'animal partagent le même transform : le mode Saisir
     // déplace réellement le spécimen sans déplacer son habitat.
@@ -20,97 +21,21 @@ pub fn draw_scene(model: &Salamander3D, genome: &Genome, view: ViewMode, env: &E
         ViewMode::Skin => draw_skin(model, genome, env),
         ViewMode::Skeleton => draw_skeleton(model, env),
         ViewMode::Blood => draw_blood(model, env),
-        ViewMode::Respiratory => draw_respiratory(model, env),
-        ViewMode::Digestive => draw_digestive(model, env),
+        ViewMode::Respiratory => {
+            organs::draw_lungs(model, env);
+            organs::draw_translucent_body(model, env);
+        }
+        ViewMode::Digestive => {
+            organs::draw_digestive(model, env);
+            organs::draw_translucent_body(model, env);
+        }
+        ViewMode::Nervous => {
+            nervous::draw_system(model, env);
+            organs::draw_translucent_body(model, env);
+        }
     }
     unsafe {
         get_internal_gl().quad_gl.pop_model_matrix();
-    }
-}
-
-fn draw_terrain(env: &Environment) {
-    let light = env.light_direction().normalize();
-    let gravity_factor = (env.gravity / 9.81).clamp(0.7, 1.3);
-    let light_factor = env.ambient_factor() * (0.90 + light.y.abs() * 0.10);
-    let ground = env.ground_color();
-    let color = Color::new(
-        ground.r * light_factor * gravity_factor.min(1.0),
-        ground.g * light_factor,
-        ground.b * light_factor,
-        1.0,
-    );
-    // Un seul plan continu : supprime les triangles et bandes du maillage précédent.
-    draw_plane(
-        vec3(0.0, env.ground_level - 0.025, 0.0),
-        vec2(52.0, 52.0),
-        None,
-        color,
-    );
-
-    let moss = shade(Color::new(0.18, 0.29, 0.13, 1.0), env.ambient_factor());
-    for (x, z, sx, sz) in [
-        (-7.0, -4.0, 2.8, 1.4), (-3.5, 6.0, 2.2, 1.0),
-        (4.0, 5.2, 2.5, 1.4), (9.0, 0.8, 2.0, 1.1),
-        (-9.0, 5.0, 2.2, 1.2), (1.0, -8.0, 2.4, 1.1),
-    ] {
-        ellipsoid(vec3(x, env.ground_level - 0.005, z), vec3(sx, 0.018, sz), moss);
-    }
-}
-
-fn draw_lake(env: &Environment) {
-    let center = vec3(5.3, env.ground_level + 0.012, -5.0);
-    let factor = env.ambient_factor();
-    let shore = shade(Color::new(0.55, 0.48, 0.32, 1.0), factor);
-    let water = shade(Color::new(0.055, 0.27, 0.40, 1.0), factor);
-
-    ellipsoid(center, vec3(5.9, 0.045, 3.8), shore);
-    ellipsoid(
-        center + vec3(0.0, 0.035, 0.0),
-        vec3(5.45, 0.018, 3.34),
-        water,
-    );
-
-    let reflection = shade(Color::new(0.42, 0.69, 0.75, 1.0), factor);
-    for i in 0..7 {
-        let t = i as f32;
-        let x = center.x - 2.6 + t * 0.67;
-        let z = center.z - 1.8 + (t * 1.7 + env.elapsed * 0.25).sin() * 0.35;
-        tube(
-            vec3(x, center.y + 0.057, z),
-            vec3(x + 0.48, center.y + 0.057, z),
-            0.009,
-            reflection,
-        );
-    }
-}
-
-fn draw_biotope(env: &Environment) {
-    let factor = env.ambient_factor();
-    let rock = shade(env.detail_color(), factor);
-    let reed = shade(Color::new(0.19, 0.36, 0.16, 1.0), factor);
-
-    for (x, z, radius) in [
-        (-5.8, -2.7, 0.22), (3.3, 3.2, 0.18), (8.5, -1.5, 0.24),
-        (-7.2, 4.0, 0.17), (10.0, -7.8, 0.20), (-9.0, -6.0, 0.18),
-    ] {
-        ellipsoid(
-            vec3(x, env.ground_level + radius * 0.34, z),
-            vec3(radius * 1.7, radius * 0.34, radius),
-            rock,
-        );
-    }
-
-    for (x, z) in [(1.0, -7.4), (2.1, -8.1), (8.7, -3.2), (9.4, -5.6), (-8.0, 1.5)] {
-        for i in 0..3 {
-            let lean = (i as f32 - 1.0) * 0.055;
-            let height = 0.18 + i as f32 * 0.055;
-            tube(
-                vec3(x, env.ground_level, z),
-                vec3(x + lean, env.ground_level + height, z + lean * 0.4),
-                0.010,
-                reed,
-            );
-        }
     }
 }
 
@@ -192,13 +117,9 @@ fn draw_blood(model: &Salamander3D, env: &Environment) {
     let factor = env.ambient_factor();
     let artery = shade(Color::new(0.80, 0.045, 0.055, 1.0), factor);
     let vein = shade(Color::new(0.055, 0.20, 0.85, 1.0), factor);
-    let pulse = 1.0 + (model.time * 4.2).sin() * 0.075;
 
-    // Cœur amphibien stylisé et réseau artériel / veineux.
-    ellipsoid(vec3(-0.08, 0.83, 0.0), vec3(0.12 * pulse, 0.17 * pulse, 0.13 * pulse), shade(Color::new(0.68, 0.055, 0.10, 1.0), factor));
-    for side in [-1.0_f32, 1.0] {
-        ellipsoid(vec3(-0.16, 0.95, side * 0.075), vec3(0.075 * pulse, 0.085 * pulse, 0.07 * pulse), shade(Color::new(0.90, 0.12, 0.16, 1.0), factor));
-    }
+    // Le cœur à deux oreillettes et un ventricule est fourni par organs.rs.
+    organs::draw_heart(model, env);
     tube(vec3(-0.05, 0.98, 0.0), vec3(0.10, 1.16, 0.0), 0.035, artery);
     tube(vec3(0.10, 1.16, 0.0), vec3(0.92, 0.98, 0.0), 0.025, artery);
     tube(vec3(0.92, 0.98, 0.0), vec3(1.90, 0.64, 0.0), 0.012, artery);
@@ -217,49 +138,7 @@ fn draw_blood(model: &Salamander3D, env: &Environment) {
             }
         }
     }
-}
-
-fn draw_respiratory(model: &Salamander3D, env: &Environment) {
-    let factor = env.ambient_factor();
-    let breath = 1.0 + (model.time * 2.1).sin() * 0.055;
-    let airway = shade(Color::new(0.78, 0.22, 0.32, 1.0), factor);
-    let lung = shade(Color::new(0.88, 0.34, 0.42, 1.0), factor);
-
-    tube(vec3(-1.04, 0.84, 0.0), vec3(-0.57, 0.88, 0.0), 0.035, airway);
-    tube(vec3(-0.57, 0.88, 0.0), vec3(0.08, 0.94, 0.0), 0.027, airway);
-    for side in [-1.0_f32, 1.0] {
-        tube(vec3(0.08, 0.94, 0.0), vec3(0.25, 0.96, side * 0.15), 0.018, airway);
-        ellipsoid(vec3(0.34, 0.93, side * 0.20), vec3(0.29 * breath, 0.13 * breath, 0.12), lung);
-        for i in 0..5 {
-            ellipsoid(
-                vec3(0.20 + i as f32 * 0.055, 0.96 + (i as f32 * 0.3).sin() * 0.035, side * 0.23),
-                vec3(0.035, 0.045, 0.025),
-                shade(Color::new(0.97, 0.55, 0.60, 1.0), factor),
-            );
-        }
-    }
-}
-
-fn draw_digestive(model: &Salamander3D, env: &Environment) {
-    let factor = env.ambient_factor();
-    if let Some(organ) = model.organs.iter().find(|organ| organ.name == "Estomac") {
-        ellipsoid(organ.position, vec3(organ.radius * 1.45, organ.radius, organ.radius * 0.85), shade(Color::new(0.82, 0.42, 0.22, 1.0), factor));
-    }
-    if let Some(organ) = model.organs.iter().find(|organ| organ.name == "Foie") {
-        ellipsoid(organ.position, vec3(organ.radius * 1.75, organ.radius * 0.65, organ.radius * 1.05), shade(Color::new(0.42, 0.12, 0.075, 1.0), factor));
-    }
-    ellipsoid(vec3(0.48, 0.60, 0.0), vec3(0.15, 0.06, 0.12), shade(Color::new(0.88, 0.67, 0.22, 1.0), factor));
-    let mut previous = vec3(0.55, 0.57, 0.0);
-    for i in 0..11 {
-        let t = i as f32 / 10.0;
-        let next = vec3(
-            0.48 + t * 0.45,
-            0.56 + (t * 5.0 * std::f32::consts::PI).sin() * 0.075,
-            (t * 4.0 * std::f32::consts::PI).cos() * 0.13,
-        );
-        tube(previous, next, 0.035, shade(Color::new(0.88, 0.43, 0.39, 1.0), factor));
-        previous = next;
-    }
+    organs::draw_translucent_body(model, env);
 }
 
 fn draw_bone(bone: &Bone3D, color: Color) {

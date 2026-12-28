@@ -29,7 +29,7 @@ impl OrbitCamera {
                 let delta = mouse_delta_position();
                 self.yaw -= delta.x * std::f32::consts::PI;
                 self.pitch = (self.pitch + delta.y * std::f32::consts::PI * 0.7)
-                    .clamp(-1.48, 1.48);
+                    .clamp(0.18, 1.35);
             }
             let (_, wheel_y) = mouse_wheel();
             self.distance = (self.distance * (1.0 - wheel_y * 0.09)).clamp(3.2, 18.0);
