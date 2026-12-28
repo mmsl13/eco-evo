@@ -12,8 +12,8 @@ pub struct Bone3D {
     pub region: String,
     pub start: Vec3,
     pub end: Vec3,
-    rest_start: Vec3,
-    rest_end: Vec3,
+    pub(crate) rest_start: Vec3,
+    pub(crate) rest_end: Vec3,
     pub radius: f32,
 }
 

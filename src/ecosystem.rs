@@ -1,4 +1,4 @@
-use macroquad::prelude::{vec2, Color, Vec2, Vec3, vec3};
+use macroquad::prelude::{vec2, Color, Quat, Vec2, Vec3, vec3};
 use rand::Rng;
 use rapier2d::{
     na::Vector2,
