@@ -630,6 +630,9 @@ impl Ecosystem {
                 body.add_force(steering, true);
                 if velocity.norm() > 0.04 {
                     agent.heading = velocity.y.atan2(velocity.x);
+                    // Le rig Rapier pointe son axe +X vers la tête ; il tourne
+                    // avec la direction de déplacement comme le modèle affiché.
+                    body.set_rotation(agent.heading, true);
                 }
                 agent.heart_bpm = 52.0 + velocity.norm() * 16.0 + agent.hunger * 20.0
                     + (1.0 - agent.hydration) * 12.0;
@@ -1041,5 +1044,30 @@ mod resting_tests {
         let agent = world.selected().unwrap();
         assert_eq!(agent.activity, Activity::Resting);
         assert!(agent.energy > 8.0);
+    }
+}
+
+
+#[cfg(test)]
+mod rig_orientation_tests {
+    use super::*;
+
+    #[test]
+    fn physics_rig_places_head_and_forelimbs_ahead_of_hindlimbs_and_tail() {
+        let blueprint = Blueprint::load();
+        let world = Ecosystem::new(&blueprint);
+        let agent = world.selected().unwrap();
+        let torso = world.bodies.get(agent.rig.torso).unwrap().translation();
+        let head = world.bodies.get(agent.rig.head).unwrap().translation();
+        let tail_front = world.bodies.get(agent.rig.tail[0]).unwrap().translation();
+        let tail_tip = world.bodies.get(agent.rig.tail[1]).unwrap().translation();
+        let fore = world.bodies.get(agent.rig.limbs[0]).unwrap().translation();
+        let hind = world.bodies.get(agent.rig.limbs[2]).unwrap().translation();
+
+        assert!(head.x > torso.x, "la tête doit être du côté avant (+X)");
+        assert!(fore.x > torso.x, "les membres avant doivent être près de la tête");
+        assert!(hind.x < torso.x, "les membres arrière doivent être près du bassin");
+        assert!(tail_front.x < torso.x, "la queue doit partir vers l'arrière (-X)");
+        assert!(tail_tip.x < tail_front.x, "la pointe de la queue doit être derrière sa base");
     }
 }

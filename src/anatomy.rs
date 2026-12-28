@@ -196,30 +196,30 @@ impl PhysicsRig {
         let torso = add_physics_part(
             bodies, colliders, origin, Vector2::new(0.57 * genome.body_size, 0.22 * genome.body_size), density,
         );
-        let head_pos = origin + Vector2::new(-0.72 * genome.body_size, 0.0);
+        let head_pos = origin + Vector2::new(0.72 * genome.body_size, 0.0);
         let head = add_physics_part(bodies, colliders, head_pos, Vector2::new(0.23, 0.18), density * 0.85);
-        let tail1_pos = origin + Vector2::new(0.78 * genome.body_size, 0.0);
+        let tail1_pos = origin + Vector2::new(-0.78 * genome.body_size, 0.0);
         let tail1 = add_physics_part(bodies, colliders, tail1_pos, Vector2::new(0.37 * genome.tail_len, 0.12), density * 0.65);
-        let tail2_pos = tail1_pos + Vector2::new(0.55 * genome.tail_len, 0.0);
+        let tail2_pos = tail1_pos + Vector2::new(-0.55 * genome.tail_len, 0.0);
         let tail2 = add_physics_part(bodies, colliders, tail2_pos, Vector2::new(0.30 * genome.tail_len, 0.075), density * 0.45);
 
         let fore_len = 0.44 * (blueprint.limb_segments_mm.fore_upper_mm / 143.0).clamp(0.65, 1.35);
         let hind_len = 0.47
             * (genome.femur_len / 0.43)
             * (blueprint.limb_segments_mm.hind_femur_mm / 118.0).clamp(0.65, 1.35);
-        let fore_l = add_physics_part(bodies, colliders, origin + Vector2::new(-0.34, -0.29), Vector2::new(fore_len * 0.5, 0.065), density * 0.55);
-        let fore_r = add_physics_part(bodies, colliders, origin + Vector2::new(-0.34, 0.29), Vector2::new(fore_len * 0.5, 0.065), density * 0.55);
-        let hind_l = add_physics_part(bodies, colliders, origin + Vector2::new(0.43, -0.30), Vector2::new(hind_len * 0.5, 0.075), density * 0.7);
-        let hind_r = add_physics_part(bodies, colliders, origin + Vector2::new(0.43, 0.30), Vector2::new(hind_len * 0.5, 0.075), density * 0.7);
+        let fore_l = add_physics_part(bodies, colliders, origin + Vector2::new(0.34, -0.29), Vector2::new(fore_len * 0.5, 0.065), density * 0.55);
+        let fore_r = add_physics_part(bodies, colliders, origin + Vector2::new(0.34, 0.29), Vector2::new(fore_len * 0.5, 0.065), density * 0.55);
+        let hind_l = add_physics_part(bodies, colliders, origin + Vector2::new(-0.43, -0.30), Vector2::new(hind_len * 0.5, 0.075), density * 0.7);
+        let hind_r = add_physics_part(bodies, colliders, origin + Vector2::new(-0.43, 0.30), Vector2::new(hind_len * 0.5, 0.075), density * 0.7);
 
         let mut handles = Vec::with_capacity(7);
-        handles.push(add_hinge(joints, torso, head, Point2::new(-0.50, 0.0), Point2::new(0.20, 0.0), [-0.28, 0.28], 12.0));
-        handles.push(add_hinge(joints, torso, tail1, Point2::new(0.50, 0.0), Point2::new(-0.32 * genome.tail_len, 0.0), [-0.48, 0.48], 22.0));
-        handles.push(add_hinge(joints, tail1, tail2, Point2::new(0.32 * genome.tail_len, 0.0), Point2::new(-0.25 * genome.tail_len, 0.0), [-0.60, 0.60], 16.0));
-        handles.push(add_hinge(joints, torso, fore_l, Point2::new(-0.34, -0.18), Point2::new(-0.20, 0.0), [-0.80, 0.65], 10.0));
-        handles.push(add_hinge(joints, torso, fore_r, Point2::new(-0.34, 0.18), Point2::new(-0.20, 0.0), [-0.80, 0.65], 10.0));
-        handles.push(add_hinge(joints, torso, hind_l, Point2::new(0.43, -0.18), Point2::new(-0.20, 0.0), [-0.95, 0.75], 13.0));
-        handles.push(add_hinge(joints, torso, hind_r, Point2::new(0.43, 0.18), Point2::new(-0.20, 0.0), [-0.95, 0.75], 13.0));
+        handles.push(add_hinge(joints, torso, head, Point2::new(0.50, 0.0), Point2::new(-0.20, 0.0), [-0.28, 0.28], 12.0));
+        handles.push(add_hinge(joints, torso, tail1, Point2::new(-0.50, 0.0), Point2::new(0.32 * genome.tail_len, 0.0), [-0.48, 0.48], 22.0));
+        handles.push(add_hinge(joints, tail1, tail2, Point2::new(-0.32 * genome.tail_len, 0.0), Point2::new(0.25 * genome.tail_len, 0.0), [-0.60, 0.60], 16.0));
+        handles.push(add_hinge(joints, torso, fore_l, Point2::new(0.34, -0.18), Point2::new(-0.20, 0.0), [-0.80, 0.65], 10.0));
+        handles.push(add_hinge(joints, torso, fore_r, Point2::new(0.34, 0.18), Point2::new(-0.20, 0.0), [-0.80, 0.65], 10.0));
+        handles.push(add_hinge(joints, torso, hind_l, Point2::new(-0.43, -0.18), Point2::new(-0.20, 0.0), [-0.95, 0.75], 13.0));
+        handles.push(add_hinge(joints, torso, hind_r, Point2::new(-0.43, 0.18), Point2::new(-0.20, 0.0), [-0.95, 0.75], 13.0));
 
         // Coussinets/phalanges simplifiés : petits colliders attachés aux quatre membres.
         for limb in [fore_l, fore_r, hind_l, hind_r] {
