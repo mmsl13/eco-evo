@@ -49,12 +49,17 @@ impl OrbitCamera {
             up: vec3(0.0, 1.0, 0.0),
             fovy: 43.0_f32.to_radians(),
             aspect: Some(viewport.w / viewport.h.max(1.0)),
-            viewport: Some((
-                viewport.x as i32,
-                (screen_height() - viewport.y - viewport.h) as i32,
-                viewport.w as i32,
-                viewport.h as i32,
-            )),
+            // screen_width/mouse_position travaillent en unités logiques ;
+            // le viewport Camera3D attend les pixels physiques du framebuffer.
+            viewport: Some({
+                let dpi = screen_dpi_scale();
+                (
+                    (viewport.x * dpi).round() as i32,
+                    ((screen_height() - viewport.y - viewport.h) * dpi).round() as i32,
+                    (viewport.w * dpi).round() as i32,
+                    (viewport.h * dpi).round() as i32,
+                )
+            }),
             ..Default::default()
         }
     }
