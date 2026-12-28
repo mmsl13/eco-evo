@@ -1,11 +1,15 @@
 [package]
-name = "eco_evo"
+name = "eco-evo"
 version = "0.1.0"
 edition = "2021"
 
 [dependencies]
 macroquad = "0.4"
-rapier2d = "0.22"
-rand = "0.8"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+rand = "0.8"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
