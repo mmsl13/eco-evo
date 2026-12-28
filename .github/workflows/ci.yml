@@ -10,9 +10,15 @@ jobs:
     name: Linux cargo check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref_name }}
+      - name: Checkout SHA-256 Git repository
+        env:
+          REPOSITORY: ${{ github.repository }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          git init --object-format=sha256
+          git remote add origin "https://github.com/${REPOSITORY}.git"
+          git fetch --depth=1 origin "refs/heads/${REF_NAME}"
+          git checkout --detach FETCH_HEAD
       - uses: dtolnay/rust-toolchain@stable
       - name: Check all targets
         run: cargo check --all-targets
@@ -21,9 +27,15 @@ jobs:
     name: Windows GNU target check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref_name }}
+      - name: Checkout SHA-256 Git repository
+        env:
+          REPOSITORY: ${{ github.repository }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          git init --object-format=sha256
+          git remote add origin "https://github.com/${REPOSITORY}.git"
+          git fetch --depth=1 origin "refs/heads/${REF_NAME}"
+          git checkout --detach FETCH_HEAD
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-gnu
