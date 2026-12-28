@@ -30,7 +30,7 @@ impl Environment {
     }
 
     pub fn sky_color(&self) -> Color {
-        if self.day { LIGHTGRAY } else { Color::new(0.035, 0.055, 0.11, 1.0) }
+        if self.day { Color::new(0.78, 0.82, 0.80, 1.0) } else { Color::new(0.035, 0.055, 0.11, 1.0) }
     }
 
     pub fn ground_color(&self) -> Color {
