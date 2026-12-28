@@ -21,16 +21,17 @@ cargo build --target x86_64-pc-windows-gnu --release
 
 Le linker MinGW-w64 doit être installé et accessible dans le PATH (généralement `x86_64-w64-mingw32-gcc`).
 
-## Contrôles
+## Explorer le spécimen
 
-- Clic gauche + glisser : orbite 360° autour du spécimen.
-- Molette : zoom avant/arrière.
-- Clic droit ou R : recentrer la caméra.
-- 1 à 4 : peau, squelette, sang, organes.
-- N : jour/nuit.
-- M : mutation du génome.
-- C : croisement avec le génome basal.
-- Home : réinitialiser le biotope.
+L'interface sépare la scène 3D encadrée de son inspecteur latéral. Trois outils sont disponibles dans le panneau de droite :
+
+- **Caméra** (`Q`) : clic gauche + glisser pour orbiter autour de l'animal, molette pour zoomer, `R` ou clic droit pour recentrer.
+- **Saisir** (`G`) : cliquer sur la salamandre puis glisser pour la déplacer sur le sol.
+- **Infos** (`I`) : cliquer sur le spécimen pour le sélectionner, puis choisir un système anatomique dans l'inspecteur.
+
+Vues anatomiques : `1` peau, `2` squelette, `3` sang, `4` respiratoire, `5` digestif.
+
+`N` bascule jour/nuit, `M` mute le génome, `C` croise avec le génome basal et `Home` réinitialise le biotope.
 
 ## Architecture
 
