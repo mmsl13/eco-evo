@@ -29,7 +29,7 @@ jobs:
       - name: Check all targets
         env:
           RUSTFLAGS: -D warnings
-        run: cargo check --all-targets
+        run: cargo build --all-targets
 
   windows-gnu-check:
     name: Windows GNU target check
@@ -59,4 +59,4 @@ jobs:
         env:
           CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER: x86_64-w64-mingw32-gcc
           RUSTFLAGS: -D warnings
-        run: cargo check --target x86_64-pc-windows-gnu
+        run: cargo build --target x86_64-pc-windows-gnu
