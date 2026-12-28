@@ -22,6 +22,7 @@ fn draw_terrain(env: &Environment) {
     let mut indices = Vec::with_capacity(cells * cells * 6);
     let ground = env.ground_color();
     let light = env.light_direction().normalize();
+    let gravity_scale = (env.gravity / 9.81).clamp(0.7, 1.3);
     let light_factor = env.ambient_factor() * (0.90 + light.y.abs() * 0.10);
 
     for z in 0..=cells {
@@ -31,7 +32,7 @@ fn draw_terrain(env: &Environment) {
             // Bruit continu à plusieurs échelles : évite les bandes diagonales répétées.
             let broad = (px * 0.18 + pz * 0.09).sin() * (pz * 0.21 - px * 0.06).cos();
             let fine = (px * 0.73 + 1.7).sin() * (pz * 0.61 - 0.8).cos();
-            let relief = broad * 0.022 + fine * 0.004;
+            let relief = (broad * 0.022 + fine * 0.004) * gravity_scale;
             let tint = 1.0 + broad * 0.075 + fine * 0.025;
             let color = Color::new(
                 (ground.r * tint + 0.006 * fine) * light_factor,
@@ -113,7 +114,7 @@ fn draw_lake(env: &Environment) {
 
 fn draw_biotope(env: &Environment) {
     let f = env.ambient_factor();
-    let rock = shade(Color::new(0.30, 0.33, 0.28, 1.0), f);
+    let rock = shade(env.detail_color(), f);
     let leaf = shade(Color::new(0.10, 0.28 + env.humidity * 0.16, 0.16, 1.0), f);
 
     for (x, z, r) in [
