@@ -37,14 +37,15 @@ pub fn draw_heart(model: &Salamander3D, env: &Environment) {
 
 /// Ventilation pulmonaire amphibienne : pompe buccale, trachée, bronches,
 /// sacs appariés compartimentés et vascularisation représentée de façon pédagogique.
-pub fn draw_lungs(model: &Salamander3D, env: &Environment) {
+pub fn draw_lungs(model: &Salamander3D, genome: &Genome, env: &Environment) {
     let light = LIGHT.normalize();
+    let phenotype = genome.express();
     let breath_phase = model.time * 2.0;
     let inhale = breath_phase.sin().max(0.0);
     let exhale = (-breath_phase.sin()).max(0.0);
     let capacity = model.organs.iter().find(|o| o.name == "Poumon gauche")
-        .map(|o| o.radius).unwrap_or(0.24);
-    let breath = model.blink * 0.0 + 1.0 + inhale * 0.10 + exhale * 0.025;
+        .map(|o| o.radius * (0.78 + phenotype.lung_capacity * 0.36)).unwrap_or(0.24);
+    let breath = 1.0 + inhale * 0.10 + exhale * 0.025;
     let airway = Color::new(0.76, 0.30, 0.34, 1.0);
     let lung = Color::new(0.78, 0.31, 0.40, 1.0);
     let septum = Color::new(0.98, 0.61, 0.66, 1.0);

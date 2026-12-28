@@ -186,7 +186,6 @@ impl PreyKind {
 
 #[derive(Clone, Debug)]
 pub struct Prey {
-    pub id: u32,
     pub kind: PreyKind,
     pub position: Vec2,
     pub age: f32,
@@ -194,7 +193,6 @@ pub struct Prey {
 
 #[derive(Clone, Debug)]
 pub struct Egg {
-    pub id: u32,
     pub position: Vec2,
     pub genome: Genome,
     pub generation: u64,
@@ -217,7 +215,7 @@ pub struct SalamanderAgent {
     pub swimming: bool,
     pub target: Vec2,
     pub reproduction_cooldown: f32,
-    pub blink_phase: f32,
+    pub manual_target_time: f32,
 }
 
 impl SalamanderAgent {
@@ -252,8 +250,6 @@ pub struct Ecosystem {
     pub total_births: u64,
     pub total_deaths: u64,
     next_id: u32,
-    next_prey_id: u32,
-    next_egg_id: u32,
     prey_spawn_timer: f32,
     reproduction_timer: f32,
     accumulator: f32,
@@ -282,8 +278,6 @@ impl Ecosystem {
             total_births: 0,
             total_deaths: 0,
             next_id: 1,
-            next_prey_id: 1,
-            next_egg_id: 1,
             prey_spawn_timer: 0.0,
             reproduction_timer: 0.0,
             accumulator: 0.0,
@@ -355,12 +349,10 @@ impl Ecosystem {
             position.y += 3.5;
         }
         self.prey.push(Prey {
-            id: self.next_prey_id,
             kind,
             position,
             age: 0.0,
         });
-        self.next_prey_id += 1;
     }
 
     pub fn set_time_scale(&mut self, speed: f32) {
@@ -413,6 +405,7 @@ impl Ecosystem {
             if let Some(agent) = self.agents.iter_mut().find(|a| a.id == self.selected_id) {
                 agent.target = vec2(target.x.clamp(-WORLD_HALF_SIZE + 1.0, WORLD_HALF_SIZE - 1.0),
                                     target.y.clamp(-WORLD_HALF_SIZE + 1.0, WORLD_HALF_SIZE - 1.0));
+                agent.manual_target_time = 8.0;
             }
         }
 
@@ -438,6 +431,7 @@ impl Ecosystem {
         }
 
         self.update_prey(dt);
+        self.sync_models();
         self.update_eggs(dt, blueprint);
         self.reproduction_timer += dt;
         if self.prey.len() < 26 {
@@ -463,20 +457,30 @@ impl Ecosystem {
             let wet = environment.is_wet(position.x, position.y);
             agent.swimming = wet;
             agent.model.update_with_traits(dt, agent.genome.eye_sensitivity);
-            agent.model.update(dt * 0.35);
+            agent.manual_target_time = (agent.manual_target_time - dt).max(0.0);
             agent.model.position = vec3(position.x, 0.0, position.y);
 
             let mut desired = Vec2::ZERO;
+            let mut manual_motion = false;
             if agent.id == selected_id {
                 if let Some(input) = manual_input {
-                    desired = input;
                     if input.length_squared() > 0.01 {
-                        agent.target = position + input.normalize() * 5.0;
+                        desired = input.normalize();
+                        agent.target = position + desired * 5.0;
+                        manual_motion = true;
+                    }
+                } else if agent.manual_target_time > 0.0 {
+                    let delta = agent.target - position;
+                    if delta.length_squared() > 0.12 {
+                        desired = delta.normalize();
+                        manual_motion = true;
+                    } else {
+                        agent.manual_target_time = 0.0;
                     }
                 }
             }
 
-            if desired.length_squared() < 0.01 {
+            if !manual_motion {
                 if agent.hydration < 0.42 && !wet {
                     agent.target = environment.nearest_wet_spot(position);
                     agent.activity = Activity::SeekingWater;
@@ -539,6 +543,7 @@ impl Ecosystem {
                 agent.heart_bpm = 52.0 + velocity.norm() * 16.0 + agent.hunger * 20.0
                     + (1.0 - agent.hydration) * 12.0;
             }
+            agent.model.swimming = wet;
             agent.rig.drive_cpg(&mut self.joints, self.elapsed, wet, agent.genome.muscle_force);
             let _behaviour_bias = agent.genome.aggression * 0.25 + agent.genome.fear_predators * 0.25
                 + agent.genome.activity_diurnal * 0.25 + agent.genome.venom_potency * 0.25
@@ -572,6 +577,20 @@ impl Ecosystem {
         for index in consumed.into_iter().rev() {
             if index < self.prey.len() {
                 self.prey.remove(index);
+            }
+        }
+    }
+
+    fn sync_models(&mut self) {
+        for agent in &mut self.agents {
+            if let Some(body) = self.bodies.get(agent.rig.torso) {
+                let position = body.translation();
+                agent.model.position = vec3(position.x, 0.0, position.y);
+                let velocity = body.linvel();
+                if velocity.norm() > 0.05 {
+                    agent.heading = velocity.y.atan2(velocity.x);
+                }
+                agent.model.swimming = agent.swimming;
             }
         }
     }
@@ -617,13 +636,11 @@ impl Ecosystem {
             self.agents[i].reproduction_cooldown = 90.0;
             self.agents[j].reproduction_cooldown = 90.0;
             self.eggs.push(Egg {
-                id: self.next_egg_id,
                 position,
                 genome,
                 generation,
                 incubation: 18.0,
             });
-            self.next_egg_id += 1;
             self.reproduction_timer = 0.0;
         }
     }
@@ -665,6 +682,7 @@ impl Ecosystem {
 
     fn replace_agent(&mut self, index: usize, genome: Genome, generation: u64, position: Vec2, blueprint: &Blueprint) {
         if index >= self.agents.len() { return; }
+        let old_id = self.agents[index].id;
         let old_rig = &self.agents[index].rig;
         for handle in old_rig.all_bodies() {
             self.bodies.remove(
@@ -678,7 +696,7 @@ impl Ecosystem {
             &mut self.bodies, &mut self.colliders, &mut self.joints,
         );
         self.agents[index] = agent;
-        if self.selected_id == self.agents[index].id {
+        if self.selected_id == old_id {
             self.selected_id = id;
         }
     }
@@ -747,6 +765,6 @@ fn spawn_agent(
         swimming: false,
         target: position,
         reproduction_cooldown: 0.0,
-        blink_phase,
+        manual_target_time: 0.0,
     }
 }

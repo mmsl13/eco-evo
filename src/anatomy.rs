@@ -34,6 +34,7 @@ pub struct Salamander3D {
     /// Intensité de fermeture des paupières (0 ouvert, 1 fermé).
     pub blink: f32,
     pub blink_phase: f32,
+    pub swimming: bool,
 }
 
 impl Salamander3D {
@@ -99,7 +100,7 @@ impl Salamander3D {
         ];
         Self {
             species: blueprint.species.clone(), bones, organs, position: Vec3::ZERO,
-            time: 0.0, blink: 0.0, blink_phase: genome.eye_sensitivity * 2.7,
+            time: 0.0, blink: 0.0, blink_phase: genome.eye_sensitivity * 2.7, swimming: false,
         }
     }
 

@@ -99,6 +99,29 @@ fn draw_skin(model: &Salamander3D, genome: &Genome, env: &Environment) {
     }
 }
 
+fn draw_aquatic_tail_fold(genome: &Genome) {
+    let tail = genome.tail_len.clamp(0.65, 1.45);
+    let start = 1.02;
+    let end = start + 1.62 * tail;
+    let points = [
+        vec3(start, 0.91, -0.012),
+        vec3(start + 0.32 * tail, 1.03, -0.012),
+        vec3(end, 0.58, -0.012),
+        vec3(start + 0.30 * tail, 0.76, -0.012),
+        vec3(start, 0.91, 0.012),
+        vec3(start + 0.32 * tail, 1.03, 0.012),
+        vec3(end, 0.58, 0.012),
+        vec3(start + 0.30 * tail, 0.76, 0.012),
+    ];
+    let color = Color::new(0.28, 0.52, 0.34, 0.48);
+    let mut vertices = Vec::with_capacity(points.len());
+    for point in points {
+        vertices.push(Vertex::new2(point, vec2(point.x / end, point.y), color));
+    }
+    let indices = vec![0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6];
+    draw_mesh(&Mesh { vertices, indices, texture: None });
+}
+
 fn draw_skeleton(model: &Salamander3D, env: &Environment) {
     let bone = shade(Color::new(0.86, 0.80, 0.63, 1.0), env.ambient_factor());
     let joint = shade(Color::new(0.96, 0.89, 0.72, 1.0), env.ambient_factor());
