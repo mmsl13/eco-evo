@@ -74,7 +74,9 @@ async fn main() {
             selected = (mouse - center).length() < 185.0;
         }
 
-        clear_background(environment.sky_color()); set_camera(&camera3d);
+        clear_background(ui::APP_BACKGROUND);
+        draw_rectangle(viewport.x, viewport.y, viewport.w, viewport.h, environment.sky_color());
+        set_camera(&camera3d);
         render::draw_scene(&model, &genome, view, &environment);
         set_default_camera();
         let dragging = drag_offset.is_some() && is_mouse_button_down(MouseButton::Left);

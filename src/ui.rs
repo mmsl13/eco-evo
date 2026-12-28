@@ -1,6 +1,7 @@
 use macroquad::prelude::*;
 
 /// Largeur unique du panneau : le viewport 3D et le menu la partagent.
+pub const APP_BACKGROUND: Color = Color::new(0.961, 0.961, 0.969, 1.0); // #F5F5F7
 pub const SIDE_PANEL_WIDTH: f32 = 360.0;
 pub const APP_MARGIN: f32 = 20.0;
 pub const VIEW_GAP: f32 = 16.0;
