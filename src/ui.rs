@@ -72,7 +72,7 @@ pub fn draw_ui(
 }
 
 fn draw_workspace(viewport: Rect, model: &Salamander3D, dragging: bool) {
-    draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(0.025, 0.040, 0.045, 1.0));
+    // Le fond est deja efface avant la camera 3D : ne pas recouvrir le viewport ici.
     draw_rectangle(0.0, 0.0, screen_width(), 70.0, Color::new(0.045, 0.075, 0.078, 1.0));
     draw_line(0.0, 70.0, screen_width(), 70.0, 1.0, Color::new(0.16, 0.31, 0.28, 1.0));
 
