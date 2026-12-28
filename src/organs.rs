@@ -35,41 +35,132 @@ pub fn draw_heart(model: &Salamander3D, env: &Environment) {
     let _ = env;
 }
 
-/// Deux sacs pulmonaires souples et spongieux, reliés à la trachée.
+/// Ventilation pulmonaire amphibienne : pompe buccale, trachée, bronches,
+/// sacs appariés compartimentés et vascularisation représentée de façon pédagogique.
 pub fn draw_lungs(model: &Salamander3D, env: &Environment) {
     let light = LIGHT.normalize();
-    let breath = 1.0 + (model.time * 2.1).sin() * 0.045;
-    let (left_lung, lung_radius) = organ(model, "Poumon gauche", vec3(0.03, 0.82, 0.205), 0.24);
-    let (right_lung, _) = organ(model, "Poumon droit", vec3(0.03, 0.82, -0.205), lung_radius);
-    let lung = Color::new(0.88, 0.43, 0.48, 1.0);
-    let lobe = Color::new(0.97, 0.61, 0.62, 1.0);
-    tube_path(
-        &[
-            vec3(-0.72, 0.83, 0.0),
-            vec3(-0.46, 0.87, 0.0),
-            vec3(-0.20, 0.89, 0.0),
-        ],
-        0.027,
-        Color::new(0.72, 0.23, 0.31, 1.0),
+    let breath_phase = model.time * 2.0;
+    let inhale = breath_phase.sin().max(0.0);
+    let exhale = (-breath_phase.sin()).max(0.0);
+    let capacity = model.organs.iter().find(|o| o.name == "Poumon gauche")
+        .map(|o| o.radius).unwrap_or(0.24);
+    let breath = model.blink * 0.0 + 1.0 + inhale * 0.10 + exhale * 0.025;
+    let airway = Color::new(0.76, 0.30, 0.34, 1.0);
+    let lung = Color::new(0.78, 0.31, 0.40, 1.0);
+    let septum = Color::new(0.98, 0.61, 0.66, 1.0);
+    let artery = Color::new(0.78, 0.06, 0.12, 1.0);
+    let vein = Color::new(0.10, 0.24, 0.78, 1.0);
+
+    // Cavité bucco-pharyngée et pompe : expansion/relâchement alternés.
+    ellipsoid(
+        vec3(-0.98, 0.82 + inhale * 0.025, 0.0),
+        vec3(0.28, 0.105 + inhale * 0.035, 0.19),
+        Color::new(0.88, 0.43, 0.46, 1.0),
         light,
     );
-    for (side, center) in [(-1.0_f32, right_lung), (1.0_f32, left_lung)] {
+    tube_path(
+        &[
+            vec3(-1.20, 0.89, 0.0),
+            vec3(-0.98, 0.91 + inhale * 0.02, 0.0),
+            vec3(-0.80, 0.86, 0.0),
+        ],
+        0.024,
+        Color::new(0.94, 0.61, 0.60, 1.0),
+        light,
+    );
+    // Glotte, trachée puis bifurcation en bronches droite et gauche.
+    tube_path(
+        &[
+            vec3(-0.80, 0.86, 0.0),
+            vec3(-0.60, 0.90, 0.0),
+            vec3(-0.35, 0.92, 0.0),
+            vec3(-0.13, 0.91, 0.0),
+        ],
+        0.032,
+        airway,
+        light,
+    );
+    for side in [-1.0_f32, 1.0] {
+        tube_path(
+            &[
+                vec3(-0.13, 0.91, 0.0),
+                vec3(-0.01, 0.90, side * 0.10),
+                vec3(0.12, 0.86, side * 0.17),
+            ],
+            0.022,
+            septum,
+            light,
+        );
+        let center = vec3(0.30, 0.82, side * 0.205);
+        let radius = capacity * if side < 0.0 { 1.0 } else { 0.98 };
         ellipsoid(
             center,
-            vec3(lung_radius * breath, lung_radius * 0.71 * breath, lung_radius * 0.48 * breath),
+            vec3(radius * 1.10 * breath, radius * 0.72 * breath, radius * 0.54 * breath),
             lung,
             light,
         );
-        for i in 0..5 {
-            let t = i as f32 / 4.0;
-            ellipsoid(
-                center + vec3(-0.12 + t * 0.22, (t * 6.0).sin() * 0.055, side * 0.018),
-                vec3(0.065, 0.07, 0.052),
-                lobe,
+        // Internal trabeculae/septa: folds that increase the exchange surface.
+        for row in 0..4 {
+            let t = row as f32 / 3.0;
+            let x = center.x - radius * 0.72 + t * radius * 1.42;
+            let z = center.z + side * (0.01 + 0.035 * (t * std::f32::consts::PI).sin());
+            tube_path(
+                &[
+                    vec3(x, center.y - 0.065, z - side * 0.025),
+                    vec3(x - 0.04, center.y + 0.015, z),
+                    vec3(x + 0.025, center.y + 0.065, z + side * 0.025),
+                ],
+                0.008,
+                septum,
+                light,
+            );
+        }
+        // Réseau capillaire schématique sur chaque sac pulmonaire.
+        for branch in 0..4 {
+            let t = branch as f32 / 3.0;
+            let x = center.x - 0.17 + t * 0.32;
+            tube_path(
+                &[
+                    vec3(x, center.y + 0.02, center.z + side * 0.06),
+                    vec3(x + 0.035, center.y + 0.05, center.z + side * 0.10),
+                    vec3(x + 0.065, center.y - 0.025, center.z + side * 0.11),
+                ],
+                0.006,
+                artery,
+                light,
+            );
+            tube_path(
+                &[
+                    vec3(x + 0.02, center.y - 0.03, center.z - side * 0.06),
+                    vec3(x - 0.02, center.y - 0.055, center.z - side * 0.11),
+                    vec3(x + 0.045, center.y + 0.015, center.z - side * 0.10),
+                ],
+                0.0055,
+                vein,
                 light,
             );
         }
     }
+
+    // Respiration cutanée : réseau superficiel stylisé sur la paroi corporelle.
+    for side in [-1.0_f32, 1.0] {
+        for branch in 0..7 {
+            let t = branch as f32 / 6.0;
+            let x = -0.55 + t * 1.35;
+            let z = side * (0.30 + 0.015 * (t * 8.0).sin());
+            tube_path(
+                &[
+                    vec3(x, 1.16, z),
+                    vec3(x + 0.08, 1.18, z + side * 0.025),
+                    vec3(x + 0.16, 1.13, z),
+                ],
+                0.0045,
+                if branch % 2 == 0 { artery } else { vein },
+                light,
+            );
+        }
+    }
+    let _ = exhale;
     let _ = env;
 }
 

@@ -35,6 +35,9 @@ pub struct Phenotype {
     pub skin_perm: f32,
     pub spot_count: usize,
     pub body_thickness: f32,
+    pub body_size: f32,
+    pub tail_len: f32,
+    pub lung_capacity: f32,
     pub skin_color: Color,
 }
 
@@ -73,6 +76,9 @@ impl Genome {
             skin_perm: self.skin_perm,
             spot_count: self.spots.round().clamp(1.0, 18.0) as usize,
             body_thickness: self.body_thickness * self.body_size,
+            body_size: self.body_size,
+            tail_len: self.tail_len,
+            lung_capacity: self.lung_capacity,
             skin_color: Color::new(
                 0.055 + 0.40 * yellow + 0.10 * (1.0 - green),
                 0.20 + 0.42 * green + 0.24 * yellow,

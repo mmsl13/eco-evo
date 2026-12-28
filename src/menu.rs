@@ -279,32 +279,32 @@ fn system_info(view: ViewMode, genome: &Genome, model: &Salamander3D, env: &Envi
         ViewMode::Skin => SystemInfo {
             title: "PEAU / TÉGUMENT",
             description: format!("{}La peau humide protège l’animal et participe aux échanges gazeux. Les taches et la pigmentation sont liées au génome.", selection_prefix(selected)),
-            value: format!("Pigment {:.2} · Perméabilité {:.2} · {:.0} taches", genome.skin_green, genome.skin_perm, genome.spots),
+            value: format!("Vert {:.2} · Jaune {:.2} · Perm. {:.2} · Taches {:.0}", genome.skin_green, genome.skin_yellow, genome.skin_perm, genome.spots),
         },
         ViewMode::Skeleton => SystemInfo {
             title: "SQUELETTE",
             description: format!("{}Le crâne porte les orbites et la mandibule. La colonne segmentée soutient les côtes, le bassin et les quatre membres.", selection_prefix(selected)),
-            value: format!("{} segments osseux · Fémur {:.2} · Tibia {:.2}", model.bones.len(), genome.femur_len, genome.shin_len),
+            value: format!("{} os · Fémur {:.2} · Tibia {:.2} · Corps {:.2} · Queue {:.2}", model.bones.len(), genome.femur_len, genome.shin_len, genome.body_size, genome.tail_len),
         },
         ViewMode::Blood => SystemInfo {
             title: "SYSTÈME SANGUIN",
             description: format!("{}Le cœur amphibien est représenté avec deux oreillettes et un ventricule. Les réseaux artériel et veineux sont schématisés.", selection_prefix(selected)),
-            value: format!("Pulsation visuelle · {:.0} battements/min", 72.0 + (model.time * 4.2).sin() * 5.0),
+            value: format!("Pulsation visuelle · {:.0} bpm · Venin {:.2} · Métabolisme {:.2}", 72.0 + (model.time * 4.2).sin() * 5.0, genome.venom_potency, genome.metabolic_rate),
         },
         ViewMode::Respiratory => SystemInfo {
             title: "SYSTÈME RESPIRATOIRE",
             description: format!("{}La trachée conduit l’air vers les poumons. Leur volume varie au cours d’une animation respiratoire illustrative.", selection_prefix(selected)),
-            value: format!("Humidité du biotope {:.0} %", env.humidity * 100.0),
+            value: format!("Humidité {:.0} % · Capacité pulmonaire {:.2}", env.humidity * 100.0, genome.lung_capacity),
         },
         ViewMode::Digestive => SystemInfo {
             title: "SYSTÈME DIGESTIF",
             description: format!("{}Le foie, l’estomac et l’intestin sont présentés dans leur position relative. Cette vue est pédagogique et simplifiée.", selection_prefix(selected)),
-            value: "Trajet : œsophage → estomac → intestin".into(),
+            value: format!("Trajet : œsophage → estomac → intestin · Agressivité {:.2} · Faim {:.2}", genome.aggression, genome.hunger_drive),
         },
         ViewMode::Nervous => SystemInfo {
             title: "SYSTÈME NERVEUX",
             description: format!("{}L’encéphale est relié à la moelle épinière, qui suit la colonne jusqu’à la queue. Les nerfs optiques et les plexus desservent les quatre membres.", selection_prefix(selected)),
-            value: format!("{} segments axiaux · Impulsions visuelles animées", model.bones.iter().filter(|bone| bone.name.starts_with("Vertebre") || bone.name.starts_with("Queue")).count()),
+            value: format!("{} segments · Sensibilité {:.2} · Peur {:.2} · Diurnalité {:.2} · Force {:.2}", model.bones.iter().filter(|bone| bone.name.starts_with("Vertebre") || bone.name.starts_with("Queue")).count(), genome.eye_sensitivity, genome.fear_predators, genome.activity_diurnal, genome.muscle_force),
         },
     }
 }

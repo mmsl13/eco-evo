@@ -61,7 +61,7 @@ fn draw_skin(model: &Salamander3D, genome: &Genome, env: &Environment) {
 
     for i in 0..14 {
         let t = i as f32 / 14.0;
-        let x = 0.86 + t * 1.66;
+        let x = 0.86 + t * 1.66 * phenotype.tail_len;
         let y = 0.88 - t * 0.32;
         let radius = (0.23 * (1.0 - t) + 0.018) * phenotype.body_thickness;
         let sway = (model.time * 2.2 + t * 5.0).sin() * 0.055;
@@ -78,7 +78,7 @@ fn draw_skin(model: &Salamander3D, genome: &Genome, env: &Environment) {
     let k = phenotype.body_thickness;
     for i in 0..phenotype.spot_count {
         let t = if phenotype.spot_count <= 1 { 0.5 } else { i as f32 / (phenotype.spot_count - 1) as f32 };
-        let x = -0.55 + t * 1.48;
+        let x = -0.55 + t * 1.48 * phenotype.body_size;
         for side in [-1.0_f32, 1.0] {
             let z = side * (0.17 + 0.025 * (t * 5.0).sin());
             let u = (x - 0.05) / 1.02;
@@ -89,8 +89,13 @@ fn draw_skin(model: &Salamander3D, genome: &Genome, env: &Environment) {
     }
 
     for side in [-1.0_f32, 1.0] {
-        ellipsoid(vec3(-1.24, 1.12, side * 0.235), vec3(0.085, 0.085, 0.045), shade(Color::new(0.42, 0.62, 0.30, 1.0), factor));
-        ellipsoid(vec3(-1.24, 1.12, side * 0.272), vec3(0.052, 0.052, 0.025), Color::new(0.02, 0.025, 0.018, 1.0));
+        let eye = vec3(-1.24, 1.12, side * 0.235);
+        let eye_open = (1.0 - model.blink * 0.96).max(0.04);
+        ellipsoid(eye, vec3(0.085, 0.085 * eye_open, 0.045), shade(Color::new(0.42, 0.62, 0.30, 1.0), factor));
+        ellipsoid(vec3(-1.24, 1.12, side * 0.272), vec3(0.052, 0.052 * eye_open, 0.025), Color::new(0.02, 0.025, 0.018, 1.0));
+        if model.blink > 0.08 {
+            ellipsoid(vec3(-1.24, 1.135 - model.blink * 0.025, side * 0.245), vec3(0.092, 0.075 * model.blink, 0.052), skin);
+        }
     }
 }
 
