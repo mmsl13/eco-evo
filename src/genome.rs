@@ -179,3 +179,104 @@ fn vary<R: Rng + ?Sized>(
 ) {
     *value = (*value + rng.gen_range(-scale..scale) * rate.sqrt()).clamp(minimum, maximum);
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn alleles(genome: &Genome) -> [f32; 18] {
+        [
+            genome.femur_len,
+            genome.shin_len,
+            genome.body_size,
+            genome.tail_len,
+            genome.skin_green,
+            genome.skin_yellow,
+            genome.skin_perm,
+            genome.spots,
+            genome.body_thickness,
+            genome.muscle_force,
+            genome.metabolic_rate,
+            genome.lung_capacity,
+            genome.venom_potency,
+            genome.eye_sensitivity,
+            genome.aggression,
+            genome.hunger_drive,
+            genome.fear_predators,
+            genome.activity_diurnal,
+        ]
+    }
+
+    #[test]
+    fn default_genome_contains_eighteen_finite_alleles() {
+        let genome = Genome::default_salamander();
+        assert_eq!(alleles(&genome).len(), 18);
+        assert!(alleles(&genome).iter().all(|value| value.is_finite()));
+        assert!(genome.express().skin_color.r <= 1.0);
+        assert!(genome.express().skin_color.g <= 1.0);
+        assert!((1..=18).contains(&genome.express().spot_count));
+    }
+
+    #[test]
+    fn repeated_mutations_respect_each_locus_range() {
+        let mut genome = Genome::default_salamander();
+        for _ in 0..400 {
+            genome.mutate(0.5);
+        }
+
+        assert!((0.22..=0.72).contains(&genome.femur_len));
+        assert!((0.20..=0.68).contains(&genome.shin_len));
+        assert!((0.65..=1.45).contains(&genome.body_size));
+        assert!((0.65..=1.45).contains(&genome.tail_len));
+        assert!((0.0..=1.0).contains(&genome.skin_green));
+        assert!((0.0..=1.0).contains(&genome.skin_yellow));
+        assert!((0.10..=1.0).contains(&genome.skin_perm));
+        assert!((1.0..=18.0).contains(&genome.spots));
+        assert!((0.7..=1.4).contains(&genome.body_thickness));
+        assert!((0.15..=1.0).contains(&genome.muscle_force));
+        assert!((0.15..=1.2).contains(&genome.metabolic_rate));
+        assert!((0.15..=1.0).contains(&genome.lung_capacity));
+        assert!((0.0..=1.0).contains(&genome.venom_potency));
+        assert!((0.1..=1.0).contains(&genome.eye_sensitivity));
+        assert!((0.0..=1.0).contains(&genome.aggression));
+        assert!((0.0..=1.0).contains(&genome.hunger_drive));
+        assert!((0.0..=1.0).contains(&genome.fear_predators));
+        assert!((0.0..=1.0).contains(&genome.activity_diurnal));
+    }
+
+    #[test]
+    fn crossover_inherits_every_allele_from_one_of_its_parents() {
+        let parent_a = Genome::default_salamander();
+        let mut parent_b = Genome::default_salamander();
+        parent_b.femur_len = 0.69;
+        parent_b.shin_len = 0.64;
+        parent_b.body_size = 1.4;
+        parent_b.tail_len = 1.42;
+        parent_b.skin_green = 0.15;
+        parent_b.skin_yellow = 0.82;
+        parent_b.skin_perm = 0.93;
+        parent_b.spots = 15.0;
+        parent_b.body_thickness = 1.31;
+        parent_b.muscle_force = 0.91;
+        parent_b.metabolic_rate = 1.05;
+        parent_b.lung_capacity = 0.94;
+        parent_b.venom_potency = 0.76;
+        parent_b.eye_sensitivity = 0.97;
+        parent_b.aggression = 0.88;
+        parent_b.hunger_drive = 0.83;
+        parent_b.fear_predators = 0.12;
+        parent_b.activity_diurnal = 0.91;
+
+        let child = Genome::crossover(&parent_a, &parent_b);
+        let child_values = alleles(&child);
+        let a_values = alleles(&parent_a);
+        let b_values = alleles(&parent_b);
+        for index in 0..child_values.len() {
+            assert!(
+                child_values[index] == a_values[index] || child_values[index] == b_values[index],
+                "L'allèle {index} doit venir de l'un des deux parents"
+            );
+        }
+    }
+}

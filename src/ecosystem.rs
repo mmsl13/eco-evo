@@ -812,3 +812,54 @@ fn spawn_agent(
         manual_target_time: 0.0,
     }
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_blueprint() -> Blueprint {
+        Blueprint::load()
+    }
+
+    #[test]
+    fn ecosystem_starts_with_exactly_twenty_agents() {
+        let blueprint = test_blueprint();
+        let world = Ecosystem::new(&blueprint);
+        assert_eq!(world.agent_count(), POPULATION_SIZE);
+        assert!(world.selected().is_some());
+        assert_eq!(world.prey.len(), 36);
+    }
+
+    #[test]
+    fn hatching_replaces_an_agent_without_changing_population_size() {
+        let blueprint = test_blueprint();
+        let mut world = Ecosystem::new(&blueprint);
+        let population_before = world.agent_count();
+        world.eggs.push(Egg {
+            position: vec2(0.0, 0.0),
+            genome: Genome::default_salamander(),
+            generation: 1,
+            incubation: 0.0,
+        });
+
+        world.update_eggs(0.0, &blueprint);
+
+        assert_eq!(world.agent_count(), population_before);
+        assert_eq!(world.total_births, 1);
+    }
+
+    #[test]
+    fn dead_agent_is_replaced_to_preserve_population_size() {
+        let blueprint = test_blueprint();
+        let mut world = Ecosystem::new(&blueprint);
+        let population_before = world.agent_count();
+        world.agents[0].energy = 0.0;
+
+        world.replace_dead(&blueprint);
+
+        assert_eq!(world.agent_count(), population_before);
+        assert_eq!(world.total_deaths, 1);
+        assert_eq!(world.total_births, 1);
+    }
+}
