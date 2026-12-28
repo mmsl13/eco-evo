@@ -8,14 +8,17 @@ const LIGHT: Vec3 = Vec3::new(-0.45, 0.82, 0.36);
 pub fn draw_heart(model: &Salamander3D, env: &Environment) {
     let light = LIGHT.normalize();
     let pulse = 1.0 + (model.time * 4.2).sin() * 0.055;
+    let (right_atrium, atrium_radius) = organ(model, "Oreillette droite", vec3(-0.39, 0.82, -0.09), 0.12);
+    let (left_atrium, _) = organ(model, "Oreillette gauche", vec3(-0.39, 0.82, 0.09), atrium_radius);
+    let (ventricle_center, ventricle_radius) = organ(model, "Ventricule", vec3(-0.25, 0.67, 0.0), 0.17);
     let atrium_l = Color::new(0.88, 0.20, 0.24, 1.0);
     let atrium_r = Color::new(0.72, 0.10, 0.19, 1.0);
     let ventricle = Color::new(0.58, 0.035, 0.10, 1.0);
 
-    ellipsoid(vec3(-0.39, 0.82, -0.09), vec3(0.12 * pulse, 0.13 * pulse, 0.105), atrium_l, light);
-    ellipsoid(vec3(-0.39, 0.82, 0.09), vec3(0.12 * pulse, 0.13 * pulse, 0.105), atrium_r, light);
-    ellipsoid(vec3(-0.25, 0.67, 0.0), vec3(0.17 * pulse, 0.20 * pulse, 0.145 * pulse), ventricle, light);
-    ellipsoid(vec3(-0.34, 0.745, 0.0), vec3(0.115, 0.075, 0.12), Color::new(0.77, 0.09, 0.14, 1.0), light);
+    ellipsoid(right_atrium, vec3(atrium_radius * pulse, atrium_radius * 1.08 * pulse, atrium_radius * 0.88), atrium_l, light);
+    ellipsoid(left_atrium, vec3(atrium_radius * pulse, atrium_radius * 1.08 * pulse, atrium_radius * 0.88), atrium_r, light);
+    ellipsoid(ventricle_center, vec3(ventricle_radius * pulse, ventricle_radius * 1.18 * pulse, ventricle_radius * 0.85 * pulse), ventricle, light);
+    ellipsoid((right_atrium + left_atrium) * 0.5 + vec3(0.05, -0.075, 0.0), vec3(0.115, 0.075, 0.12), Color::new(0.77, 0.09, 0.14, 1.0), light);
 
     tube_path(
         &[
@@ -36,6 +39,8 @@ pub fn draw_heart(model: &Salamander3D, env: &Environment) {
 pub fn draw_lungs(model: &Salamander3D, env: &Environment) {
     let light = LIGHT.normalize();
     let breath = 1.0 + (model.time * 2.1).sin() * 0.045;
+    let (left_lung, lung_radius) = organ(model, "Poumon gauche", vec3(0.03, 0.82, 0.205), 0.24);
+    let (right_lung, _) = organ(model, "Poumon droit", vec3(0.03, 0.82, -0.205), lung_radius);
     let lung = Color::new(0.88, 0.43, 0.48, 1.0);
     let lobe = Color::new(0.97, 0.61, 0.62, 1.0);
     tube_path(
@@ -48,11 +53,10 @@ pub fn draw_lungs(model: &Salamander3D, env: &Environment) {
         Color::new(0.72, 0.23, 0.31, 1.0),
         light,
     );
-    for side in [-1.0_f32, 1.0] {
-        let center = vec3(0.03, 0.82, side * 0.205);
+    for (side, center) in [(-1.0_f32, right_lung), (1.0_f32, left_lung)] {
         ellipsoid(
             center,
-            vec3(0.24 * breath, 0.17 * breath, 0.115 * breath),
+            vec3(lung_radius * breath, lung_radius * 0.71 * breath, lung_radius * 0.48 * breath),
             lung,
             light,
         );
@@ -74,17 +78,19 @@ pub fn draw_digestive(model: &Salamander3D, env: &Environment) {
     let light = LIGHT.normalize();
 
     // Foie : deux lobes principaux asymétriques.
-    ellipsoid(vec3(0.15, 0.66, -0.075), vec3(0.27, 0.15, 0.19), Color::new(0.43, 0.16, 0.10, 1.0), light);
-    ellipsoid(vec3(-0.015, 0.68, 0.12), vec3(0.19, 0.12, 0.14), Color::new(0.54, 0.22, 0.12, 1.0), light);
-    ellipsoid(vec3(0.32, 0.64, 0.075), vec3(0.16, 0.115, 0.135), Color::new(0.36, 0.12, 0.085, 1.0), light);
+    let (liver, liver_radius) = organ(model, "Foie", vec3(0.15, 0.66, -0.075), 0.27);
+    ellipsoid(liver, vec3(liver_radius, liver_radius * 0.56, liver_radius * 0.70), Color::new(0.43, 0.16, 0.10, 1.0), light);
+    ellipsoid(liver + vec3(-0.165, 0.02, 0.195), vec3(liver_radius * 0.70, liver_radius * 0.44, liver_radius * 0.52), Color::new(0.54, 0.22, 0.12, 1.0), light);
+    ellipsoid(liver + vec3(0.17, -0.02, 0.15), vec3(liver_radius * 0.60, liver_radius * 0.43, liver_radius * 0.50), Color::new(0.36, 0.12, 0.085, 1.0), light);
 
     // Vésicule biliaire verte, attachée à la face viscérale du foie.
-    ellipsoid(vec3(0.20, 0.52, -0.205), vec3(0.065, 0.105, 0.052), Color::new(0.30, 0.56, 0.18, 1.0), light);
+    let (gallbladder, gall_radius) = organ(model, "Vésicule biliaire", vec3(0.20, 0.52, -0.205), 0.105);
+    ellipsoid(gallbladder, vec3(gall_radius * 0.62, gall_radius, gall_radius * 0.50), Color::new(0.30, 0.56, 0.18, 1.0), light);
     tube_path(
         &[
-            vec3(0.20, 0.58, -0.19),
-            vec3(0.27, 0.62, -0.16),
-            vec3(0.32, 0.64, -0.12),
+            gallbladder + vec3(0.0, gall_radius * 0.55, 0.015),
+            liver + vec3(0.09, -0.04, -0.08),
+            liver + vec3(0.17, -0.02, -0.045),
         ],
         0.012,
         Color::new(0.42, 0.62, 0.22, 1.0),
@@ -92,43 +98,46 @@ pub fn draw_digestive(model: &Salamander3D, env: &Environment) {
     );
 
     // Estomac : poche en J incurvée, avec une sortie pylorique plus étroite.
+    let (stomach, stomach_radius) = organ(model, "Estomac", vec3(0.18, 0.59, 0.18), 0.20);
     tube_path(
         &[
-            vec3(-0.16, 0.70, 0.17),
-            vec3(-0.02, 0.67, 0.19),
-            vec3(0.08, 0.57, 0.20),
-            vec3(0.20, 0.53, 0.18),
-            vec3(0.34, 0.57, 0.16),
-            vec3(0.39, 0.64, 0.13),
+            stomach + vec3(-stomach_radius * 1.7, stomach_radius * 0.55, -0.01),
+            stomach + vec3(-stomach_radius * 0.8, stomach_radius * 0.40, 0.01),
+            stomach + vec3(-stomach_radius * 0.5, -stomach_radius * 0.10, 0.02),
+            stomach + vec3(0.10, -stomach_radius * 0.30, 0.0),
+            stomach + vec3(stomach_radius * 0.85, -stomach_radius * 0.08, -0.02),
+            stomach + vec3(stomach_radius * 1.05, stomach_radius * 0.35, -0.05),
         ],
-        0.085,
+        stomach_radius * 0.43,
         Color::new(0.87, 0.43, 0.24, 1.0),
         light,
     );
     ellipsoid(vec3(0.31, 0.57, 0.15), vec3(0.105, 0.075, 0.09), Color::new(0.96, 0.58, 0.31, 1.0), light);
 
     // Intestin : une seule surface tubulaire lisse, balayée le long d'une spline.
+    let (intestine, intestine_radius) = organ(model, "Intestin", vec3(0.68, 0.50, 0.0), 0.035);
     let intestinal_path = [
-        vec3(0.38, 0.53, 0.04),
-        vec3(0.55, 0.52, 0.15),
-        vec3(0.72, 0.54, 0.14),
-        vec3(0.84, 0.52, 0.02),
-        vec3(0.76, 0.49, -0.12),
-        vec3(0.59, 0.50, -0.16),
-        vec3(0.48, 0.48, -0.04),
-        vec3(0.61, 0.46, 0.08),
-        vec3(0.79, 0.45, 0.10),
-        vec3(0.91, 0.46, 0.0),
+        intestine + vec3(-0.30, 0.03, 0.04),
+        intestine + vec3(-0.13, 0.02, 0.15),
+        intestine + vec3(0.04, 0.04, 0.14),
+        intestine + vec3(0.16, 0.02, 0.02),
+        intestine + vec3(0.08, -0.01, -0.12),
+        intestine + vec3(-0.09, 0.00, -0.16),
+        intestine + vec3(-0.20, -0.02, -0.04),
+        intestine + vec3(-0.07, -0.04, 0.08),
+        intestine + vec3(0.11, -0.05, 0.10),
+        intestine + vec3(0.23, -0.04, 0.0),
     ];
-    tube_path(&intestinal_path, 0.035, Color::new(0.86, 0.38, 0.36, 1.0), light);
+    tube_path(&intestinal_path, intestine_radius, Color::new(0.86, 0.38, 0.36, 1.0), light);
 
     // Deux reins dorsaux, de forme ovoïde légèrement aplatie.
-    for side in [-1.0_f32, 1.0] {
-        let center = vec3(0.55, 0.78, side * 0.255);
-        ellipsoid(center, vec3(0.145, 0.065, 0.075), Color::new(0.48, 0.20, 0.27, 1.0), light);
+    for (side, name) in [(-1.0_f32, "Rein droit"), (1.0_f32, "Rein gauche")] {
+        let fallback = vec3(0.55, 0.78, side * 0.255);
+        let (center, kidney_radius) = organ(model, name, fallback, 0.145);
+        ellipsoid(center, vec3(kidney_radius, kidney_radius * 0.45, kidney_radius * 0.52), Color::new(0.48, 0.20, 0.27, 1.0), light);
         ellipsoid(
             center + vec3(-0.025, -0.006, -side * 0.045),
-            vec3(0.055, 0.025, 0.025),
+            vec3(kidney_radius * 0.38, kidney_radius * 0.17, kidney_radius * 0.17),
             Color::new(0.74, 0.36, 0.34, 1.0),
             light,
         );
@@ -181,6 +190,13 @@ pub fn draw_translucent_body(model: &Salamander3D, env: &Environment) {
     for bone in model.bones.iter().filter(|bone| bone.name.starts_with("Patte") || bone.name.starts_with("Doigt")) {
         tube_path(&[bone.start, bone.end], (bone.radius * 3.8).max(0.035), tint, light);
     }
+}
+
+fn organ(model: &Salamander3D, name: &str, fallback: Vec3, radius: f32) -> (Vec3, f32) {
+    model.organs.iter()
+        .find(|organ| organ.name == name)
+        .map(|organ| (organ.position, organ.radius))
+        .unwrap_or((fallback, radius))
 }
 
 fn ellipsoid(center: Vec3, radii: Vec3, base: Color, light: Vec3) {
