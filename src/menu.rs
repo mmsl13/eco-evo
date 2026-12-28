@@ -5,7 +5,7 @@ use crate::{
     ecosystem::Environment,
     genome::Genome,
     ui::{
-        InteractionMode, MenuFonts, MenuState, UiAction, ViewMode,
+        IndividualStatus, InteractionMode, MenuFonts, MenuState, UiAction, ViewMode,
         APP_MARGIN, TOP_BAR_HEIGHT, panel_rect, scene_viewport,
     },
 };
@@ -31,24 +31,31 @@ pub fn draw_menu(
     generation: u64,
     selected: bool,
     dragging: bool,
+    activity: &str,
+    population: usize,
+    average_energy: f32,
+    generation_max: u64,
+    births: u64,
+    deaths: u64,
+    status: IndividualStatus,
     fonts: &MenuFonts,
     state: &mut MenuState,
 ) -> UiAction {
     set_default_camera();
-    let mut action = UiAction { mutate: false, crossover: false, toggle_day: false };
+    let mut action = UiAction { mutate: false, crossover: false, toggle_day: false, time_scale: None };
     handle_shortcuts(view, tool, &mut action);
 
     let panel = panel_rect();
     let viewport = scene_viewport();
     draw_top_bar(fonts);
-    draw_viewport_frame(viewport, fonts, model, dragging);
+    draw_viewport_frame(viewport, fonts, model, dragging, *tool);
 
     let mouse = vec2(mouse_position().0, mouse_position().1);
     let panel_content = Rect::new(
         panel.x + PANEL_INSET,
-        panel.y + 82.0,
+        panel.y + 152.0,
         panel.w - PANEL_INSET * 2.0,
-        (panel.h - 82.0 - FOOTER_HEIGHT).max(120.0),
+        (panel.h - 152.0 - FOOTER_HEIGHT).max(120.0),
     );
     let (_, wheel_y) = mouse_wheel();
     if panel_content.contains(mouse) && wheel_y.abs() > 0.0 {
@@ -60,10 +67,10 @@ pub fn draw_menu(
     state.scroll_offset = state.scroll_offset.clamp(0.0, max_scroll);
 
     draw_panel(panel, 12.0, WHITE_CARD, BORDER);
-    draw_panel_header(panel, fonts, model);
+    draw_panel_header(panel, fonts, model, activity, population, average_energy, generation_max, births, deaths);
     draw_scroll_content(
         panel_content, state.scroll_offset, view, tool, genome, model, env,
-        generation, selected, fonts, mouse,
+        generation, selected, status, fonts, mouse,
     );
     draw_panel_footer(panel, fonts, env, mouse, &mut action);
     draw_scroll_indicator(panel_content, content_height, panel_content.h, state.scroll_offset);
@@ -73,7 +80,7 @@ pub fn draw_menu(
 }
 
 fn handle_shortcuts(view: &mut ViewMode, tool: &mut InteractionMode, action: &mut UiAction) {
-    if is_key_pressed(KeyCode::Q) { *tool = InteractionMode::Camera; }
+    if is_key_pressed(KeyCode::V) { *tool = InteractionMode::Camera; }
     if is_key_pressed(KeyCode::G) { *tool = InteractionMode::Grab; }
     if is_key_pressed(KeyCode::I) { *tool = InteractionMode::Inspect; }
     if is_key_pressed(KeyCode::Key1) { *view = ViewMode::Skin; }
@@ -85,6 +92,9 @@ fn handle_shortcuts(view: &mut ViewMode, tool: &mut InteractionMode, action: &mu
     if is_key_pressed(KeyCode::N) { action.toggle_day = true; }
     if is_key_pressed(KeyCode::M) { action.mutate = true; }
     if is_key_pressed(KeyCode::C) { action.crossover = true; }
+    if is_key_pressed(KeyCode::F1) { action.time_scale = Some(1.0); }
+    if is_key_pressed(KeyCode::F2) { action.time_scale = Some(2.0); }
+    if is_key_pressed(KeyCode::F3) { action.time_scale = Some(5.0); }
 }
 
 fn draw_top_bar(fonts: &MenuFonts) {
@@ -92,14 +102,20 @@ fn draw_top_bar(fonts: &MenuFonts) {
     draw_rectangle(0.0, 0.0, width, TOP_BAR_HEIGHT, WHITE_CARD);
     draw_line(0.0, TOP_BAR_HEIGHT, width, TOP_BAR_HEIGHT, 1.0, BORDER);
     text("ECO-EVO", APP_MARGIN, 34.0, 22.0, INK, fonts, true);
-    text("Laboratoire d’anatomie", APP_MARGIN + 112.0, 33.0, 16.0, MUTED, fonts, false);
+    text("Simulation évolutive", APP_MARGIN + 112.0, 33.0, 16.0, MUTED, fonts, false);
 
-    let label = "EXPLORATION 3D";
+    let label = "ZQSD / CLIC SOL · FLÈCHES : CAMÉRA OU SAISIR";
     let label_width = measure(label, fonts, 14.0, false).width;
     text(label, width - APP_MARGIN - label_width, 32.0, 14.0, MUTED, fonts, true);
 }
 
-fn draw_viewport_frame(viewport: Rect, fonts: &MenuFonts, model: &Salamander3D, dragging: bool) {
+fn draw_viewport_frame(
+    viewport: Rect,
+    fonts: &MenuFonts,
+    model: &Salamander3D,
+    dragging: bool,
+    tool: InteractionMode,
+) {
     // Contour seul : ne jamais peindre le fond du viewport après la scène 3D.
     draw_rounded_outline(viewport, 12.0, 1.5, Color::new(0.78, 0.78, 0.81, 1.0));
 
@@ -134,12 +150,73 @@ fn draw_viewport_frame(viewport: Rect, fonts: &MenuFonts, model: &Salamander3D, 
         fonts,
         false,
     );
+
+    let hint = match tool {
+        InteractionMode::Camera => "Caméra : glisser = orbite · flèches = déplacement · molette = zoom",
+        InteractionMode::Grab => "Saisir : clic salamandre = choisir · clic sol = destination · ZQSD / flèches",
+        InteractionMode::Inspect => "Infos : cliquer une salamandre pour afficher sa fiche",
+    };
+    let hint_width = (measure(hint, fonts, 14.0, false).width + 24.0)
+        .min((viewport.w - 32.0).max(80.0));
+    let hint_rect = Rect::new(
+        viewport.x + 16.0,
+        viewport.y + viewport.h - 48.0,
+        hint_width,
+        32.0,
+    );
+    draw_panel(hint_rect, 8.0, WHITE_CARD, BORDER);
+    text(
+        hint,
+        hint_rect.x + 12.0,
+        hint_rect.y + 21.0,
+        14.0,
+        MUTED,
+        fonts,
+        false,
+    );
 }
 
-fn draw_panel_header(panel: Rect, fonts: &MenuFonts, model: &Salamander3D) {
-    text("Exploration", panel.x + PANEL_INSET, panel.y + 34.0, 22.0, INK, fonts, true);
-    text(&model.species, panel.x + PANEL_INSET, panel.y + 59.0, 14.0, MUTED, fonts, false);
-    let divider_y = panel.y + 72.0;
+fn draw_panel_header(
+    panel: Rect,
+    fonts: &MenuFonts,
+    model: &Salamander3D,
+    activity: &str,
+    population: usize,
+    average_energy: f32,
+    generation_max: u64,
+    births: u64,
+    deaths: u64,
+) {
+    text("Exploration", panel.x + PANEL_INSET, panel.y + 32.0, 22.0, INK, fonts, true);
+    text(&model.species, panel.x + PANEL_INSET, panel.y + 55.0, 14.0, MUTED, fonts, false);
+    text(
+        &format!("{population} individus · énergie moyenne {average_energy:.0}%"),
+        panel.x + PANEL_INSET,
+        panel.y + 79.0,
+        14.0,
+        MUTED,
+        fonts,
+        false,
+    );
+    text(
+        &format!("Activité : {activity}"),
+        panel.x + PANEL_INSET,
+        panel.y + 101.0,
+        14.0,
+        ACCENT,
+        fonts,
+        true,
+    );
+    text(
+        &format!("Génération max. {generation_max} · Naissances {births} · Décès {deaths}"),
+        panel.x + PANEL_INSET,
+        panel.y + 124.0,
+        14.0,
+        MUTED,
+        fonts,
+        false,
+    );
+    let divider_y = panel.y + 140.0;
     draw_line(
         panel.x + PANEL_INSET,
         divider_y,
@@ -160,6 +237,7 @@ fn draw_scroll_content(
     env: &Environment,
     generation: u64,
     selected: bool,
+    status: IndividualStatus,
     fonts: &MenuFonts,
     mouse: Vec2,
 ) {
@@ -172,7 +250,7 @@ fn draw_scroll_content(
     let segment_gap = 6.0;
     let segment_width = (width - segment_gap * 2.0) / 3.0;
     let tools = [
-        ("Caméra · Q", InteractionMode::Camera),
+        ("Caméra · V", InteractionMode::Camera),
         ("Saisir · G", InteractionMode::Grab),
         ("Infos · I", InteractionMode::Inspect),
     ];
@@ -234,33 +312,68 @@ fn draw_scroll_content(
     }
     y += info_height + CONTENT_GAP;
 
-    let genome_height = 145.0;
-    let genome_rect = Rect::new(x, y, width, genome_height);
-    if is_visible(genome_rect, clip) {
-        draw_card(genome_rect);
-        text("Génome", x + 18.0, y + 28.0, 18.0, INK, fonts, true);
-        text(&format!("Génération {generation}"), x + 18.0, y + 53.0, 14.0, MUTED, fonts, false);
+    let biology_height = 150.0;
+    let biology_rect = Rect::new(x, y, width, biology_height);
+    if is_visible(biology_rect, clip) {
+        draw_card(biology_rect);
+        text("État biologique", x + 18.0, y + 28.0, 18.0, INK, fonts, true);
         draw_stat(
-            x + 18.0, y + 82.0,
-            "Fémur", &format!("{:.2}", genome.femur_len),
-            "Tibia", &format!("{:.2}", genome.shin_len),
+            x + 18.0, y + 62.0,
+            "Énergie", &format!("{:.0}%", status.energy),
+            "Faim", &format!("{:.0}%", status.hunger * 100.0),
             fonts,
         );
         draw_stat(
-            x + 18.0, y + 111.0,
-            "Force", &format!("{:.2}", genome.muscle_force),
-            "Pigment", &format!("{:.2}", genome.skin_green),
+            x + 18.0, y + 86.0,
+            "Hydrat.", &format!("{:.0}%", status.hydration * 100.0),
+            "Âge", &format!("{:.0} s", status.age),
+            fonts,
+        );
+        draw_stat(
+            x + 18.0, y + 110.0,
+            "Cœur", &format!("{:.0} bpm", status.heart_bpm),
+            "Milieu", if status.swimming { "Eau" } else { "Terre" },
             fonts,
         );
         text(
-            &format!("Perméabilité {:.2}   Taches {:.0}", genome.skin_perm, genome.spots),
+            &format!("Génération {generation}"),
             x + 18.0,
-            y + 134.0,
+            y + 137.0,
             14.0,
             MUTED,
             fonts,
             false,
         );
+    }
+    y += biology_height + CONTENT_GAP;
+
+    let genome_height = 258.0;
+    let genome_rect = Rect::new(x, y, width, genome_height);
+    if is_visible(genome_rect, clip) {
+        draw_card(genome_rect);
+        text("Génome · 18 allèles", x + 18.0, y + 28.0, 18.0, INK, fonts, true);
+        let rows = [
+            ("Fémur", genome.femur_len, "Tibia", genome.shin_len),
+            ("Corps", genome.body_size, "Queue", genome.tail_len),
+            ("Vert", genome.skin_green, "Jaune", genome.skin_yellow),
+            ("Perméabilité", genome.skin_perm, "Taches", genome.spots),
+            ("Épaisseur", genome.body_thickness, "Force", genome.muscle_force),
+            ("Métabolisme", genome.metabolic_rate, "Poumons", genome.lung_capacity),
+            ("Venin", genome.venom_potency, "Yeux", genome.eye_sensitivity),
+            ("Agressivité", genome.aggression, "Faim", genome.hunger_drive),
+            ("Peur", genome.fear_predators, "Diurnalité", genome.activity_diurnal),
+        ];
+        for (index, (left_name, left_value, right_name, right_value)) in rows.into_iter().enumerate() {
+            draw_stat(
+                x + 18.0,
+                y + 58.0 + index as f32 * 21.0,
+                left_name,
+                &format!("{left_value:.2}"),
+                right_name,
+                &format!("{right_value:.2}"),
+                fonts,
+            );
+        }
     }
 }
 
@@ -278,33 +391,37 @@ fn system_info(view: ViewMode, genome: &Genome, model: &Salamander3D, env: &Envi
     match view {
         ViewMode::Skin => SystemInfo {
             title: "PEAU / TÉGUMENT",
-            description: format!("{}La peau humide protège l’animal et participe aux échanges gazeux. Les taches et la pigmentation sont liées au génome.", selection_prefix(selected)),
-            value: format!("Pigment {:.2} · Perméabilité {:.2} · {:.0} taches", genome.skin_green, genome.skin_perm, genome.spots),
+            description: if model.swimming {
+                format!("{}La peau humide protège l’animal et participe aux échanges gazeux. En nage, le pli cutané caudal dorsoventral se déploie ; la queue fournit l’essentiel de la propulsion par ondulation latérale.", selection_prefix(selected))
+            } else {
+                format!("{}La peau humide protège l’animal et participe aux échanges gazeux. Les taches et la pigmentation sont liées au génome. Le pli caudal se plaque au corps hors de l’eau.", selection_prefix(selected))
+            },
+            value: format!("Vert {:.2} · Jaune {:.2} · Perm. {:.2} · Taches {:.0}", genome.skin_green, genome.skin_yellow, genome.skin_perm, genome.spots),
         },
         ViewMode::Skeleton => SystemInfo {
             title: "SQUELETTE",
             description: format!("{}Le crâne porte les orbites et la mandibule. La colonne segmentée soutient les côtes, le bassin et les quatre membres.", selection_prefix(selected)),
-            value: format!("{} segments osseux · Fémur {:.2} · Tibia {:.2}", model.bones.len(), genome.femur_len, genome.shin_len),
+            value: format!("{} os · Fémur {:.2} · Tibia {:.2} · Corps {:.2} · Queue {:.2}", model.bones.len(), genome.femur_len, genome.shin_len, genome.body_size, genome.tail_len),
         },
         ViewMode::Blood => SystemInfo {
             title: "SYSTÈME SANGUIN",
             description: format!("{}Le cœur amphibien est représenté avec deux oreillettes et un ventricule. Les réseaux artériel et veineux sont schématisés.", selection_prefix(selected)),
-            value: format!("Pulsation visuelle · {:.0} battements/min", 72.0 + (model.time * 4.2).sin() * 5.0),
+            value: format!("Pulsation visuelle · {:.0} bpm · Venin {:.2} · Métabolisme {:.2}", 72.0 + (model.time * 4.2).sin() * 5.0, genome.venom_potency, genome.metabolic_rate),
         },
         ViewMode::Respiratory => SystemInfo {
             title: "SYSTÈME RESPIRATOIRE",
-            description: format!("{}La trachée conduit l’air vers les poumons. Leur volume varie au cours d’une animation respiratoire illustrative.", selection_prefix(selected)),
-            value: format!("Humidité du biotope {:.0} %", env.humidity * 100.0),
+            description: format!("{}L’air entre par les narines puis la cavité bucco-pharyngée. La pompe buccale force l’air via la glotte, la trachée et les deux bronches vers les poumons sacculaires cloisonnés. Les capillaires pulmonaires échangent O₂/CO₂ ; la peau humide et vascularisée complète les échanges.", selection_prefix(selected)),
+            value: format!("Humidité {:.0} % · Capacité pulmonaire {:.2} · Clignement actif", env.humidity * 100.0, genome.lung_capacity),
         },
         ViewMode::Digestive => SystemInfo {
             title: "SYSTÈME DIGESTIF",
             description: format!("{}Le foie, l’estomac et l’intestin sont présentés dans leur position relative. Cette vue est pédagogique et simplifiée.", selection_prefix(selected)),
-            value: "Trajet : œsophage → estomac → intestin".into(),
+            value: format!("Trajet : œsophage → estomac → intestin · Agressivité {:.2} · Faim {:.2}", genome.aggression, genome.hunger_drive),
         },
         ViewMode::Nervous => SystemInfo {
             title: "SYSTÈME NERVEUX",
             description: format!("{}L’encéphale est relié à la moelle épinière, qui suit la colonne jusqu’à la queue. Les nerfs optiques et les plexus desservent les quatre membres.", selection_prefix(selected)),
-            value: format!("{} segments axiaux · Impulsions visuelles animées", model.bones.iter().filter(|bone| bone.name.starts_with("Vertebre") || bone.name.starts_with("Queue")).count()),
+            value: format!("{} segments · Sensibilité {:.2} · Peur {:.2} · Diurnalité {:.2} · Force {:.2}", model.bones.iter().filter(|bone| bone.name.starts_with("Vertebre") || bone.name.starts_with("Queue")).count(), genome.eye_sensitivity, genome.fear_predators, genome.activity_diurnal, genome.muscle_force),
         },
     }
 }
@@ -402,22 +519,19 @@ fn draw_panel_footer(panel: Rect, fonts: &MenuFonts, env: &Environment, mouse: V
         action.mutate = true;
     }
 
-    let gap = 8.0;
-    let half = (width - gap) * 0.5;
-    let cross = Rect::new(x, y + 54.0, half, 36.0);
-    let day = Rect::new(x + half + gap, y + 54.0, half, 36.0);
-    draw_button(cross, "Croiser · C", false, ButtonKind::Secondary, fonts, mouse);
-    draw_button(
-        day,
-        if env.day { "Jour · N" } else { "Nuit · N" },
-        false,
-        ButtonKind::Secondary,
-        fonts,
-        mouse,
-    );
-    if is_mouse_button_pressed(MouseButton::Left) && cross.contains(mouse) {
-        action.crossover = true;
+    let gap = 6.0;
+    let button_width = (width - gap * 3.0) / 4.0;
+    let speeds = [(1.0_f32, "x1"), (2.0, "x2"), (5.0, "x5")];
+    for (index, (speed, label)) in speeds.iter().enumerate() {
+        let rect = Rect::new(x + index as f32 * (button_width + gap), y + 54.0, button_width, 36.0);
+        draw_button(rect, label, false, ButtonKind::Secondary, fonts, mouse);
+        if is_mouse_button_pressed(MouseButton::Left) && rect.contains(mouse) {
+            action.time_scale = Some(*speed);
+        }
     }
+
+    let day = Rect::new(x + 3.0 * (button_width + gap), y + 54.0, button_width, 36.0);
+    draw_button(day, if env.day { "Jour" } else { "Nuit" }, false, ButtonKind::Secondary, fonts, mouse);
     if is_mouse_button_pressed(MouseButton::Left) && day.contains(mouse) {
         action.toggle_day = true;
     }
@@ -534,7 +648,8 @@ fn measure_content_height(fonts: &MenuFonts, width: f32, view: ViewMode, model: 
     let info = system_info(view, genome, model, env, selected);
     let lines = wrap_lines(&info.description, &fonts.regular, 16.0, width - 36.0).len() as f32;
     let values = wrap_lines(&info.value, &fonts.regular, 14.0, width - 36.0).len() as f32;
-    28.0 + 44.0 + 60.0 + 28.0 + 6.0 * 46.0 + 6.0 + 102.0 + lines * 23.0 + 34.0 + values * 19.0 + CONTENT_GAP + 145.0 + 16.0
+    28.0 + 44.0 + 60.0 + 28.0 + 6.0 * 46.0 + 6.0 + 102.0 + lines * 23.0 + 34.0 + values * 19.0
+        + CONTENT_GAP + 150.0 + CONTENT_GAP + 258.0 + 16.0
 }
 
 fn is_visible(rect: Rect, clip: Rect) -> bool {

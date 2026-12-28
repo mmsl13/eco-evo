@@ -9,7 +9,13 @@ pub struct Blueprint {
     pub proportions: Proportions,
     pub joint_limits: Vec<JointLimit>,
     pub hierarchy: Vec<BoneNode>,
+    #[serde(default = "default_bone_density")]
+    pub bone_density: f32,
+    #[serde(default)]
+    pub limb_segments_mm: LimbSegments,
 }
+
+fn default_bone_density() -> f32 { 1.05 }
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct Proportions {
@@ -22,6 +28,14 @@ pub struct Proportions {
     pub spine_segments: usize,
     pub rib_pairs: usize,
     pub foot_spread: f32,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct LimbSegments {
+    pub fore_upper_mm: f32,
+    pub fore_lower_mm: f32,
+    pub hind_femur_mm: f32,
+    pub hind_shin_mm: f32,
 }
 
 #[derive(Clone, Debug, Deserialize)]

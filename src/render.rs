@@ -1,7 +1,8 @@
 use macroquad::prelude::*;
 use crate::{
     anatomy::{Bone3D, Salamander3D},
-    ecosystem::Environment,
+    camera::world_to_screen,
+    ecosystem::{Ecosystem, Environment},
     scenery::Scenery,
     organs,
     nervous,
@@ -9,33 +10,109 @@ use crate::{
     ui::ViewMode,
 };
 
-pub fn draw_scene(model: &Salamander3D, genome: &Genome, view: ViewMode, env: &Environment, scenery: &Scenery, camera_position: Vec3) {
-    scenery.draw(env, camera_position);
+/// Silhouette et ombre du prédateur aérien lors de ses passages.
+fn draw_predator(position: Vec2, day: bool) {
+    let bird = if day {
+        Color::new(0.12, 0.16, 0.17, 0.95)
+    } else {
+        Color::new(0.06, 0.09, 0.14, 0.90)
+    };
+    let center = vec3(position.x, 5.4, position.y);
+    ellipsoid(
+        vec3(position.x, 0.035, position.y),
+        vec3(1.05, 0.012, 0.72),
+        Color::new(0.04, 0.06, 0.06, 0.22),
+    );
+    ellipsoid(center, vec3(0.28, 0.10, 0.18), bird);
+    ellipsoid(center + vec3(-0.02, 0.015, -0.34), vec3(0.48, 0.055, 0.20), bird);
+    ellipsoid(center + vec3(-0.02, 0.015, 0.34), vec3(0.48, 0.055, 0.20), bird);
+    ellipsoid(center + vec3(0.27, -0.015, 0.0), vec3(0.18, 0.075, 0.085), bird);
+}
 
-    // Toutes les pièces de l'animal partagent le même transform : le mode Saisir
-    // déplace réellement le spécimen sans déplacer son habitat.
-    unsafe {
-        get_internal_gl().quad_gl.push_model_matrix(Mat4::from_translation(model.position));
+/// Scène complète : un seul décor, puis les 20 individus dans le plan physique X/Z.
+pub fn draw_population(world: &Ecosystem, view: ViewMode, scenery: &Scenery, camera_position: Vec3) {
+    scenery.draw(&world.environment, camera_position);
+
+    for agent in &world.agents {
+        let selected = agent.id == world.selected_id;
+        let model = &agent.model;
+        let genome = &agent.genome;
+        let yaw = std::f32::consts::PI - agent.heading;
+        unsafe {
+            get_internal_gl().quad_gl.push_model_matrix(
+                Mat4::from_translation(model.position) * Mat4::from_rotation_y(yaw),
+            );
+        }
+
+        if selected {
+            match view {
+                ViewMode::Skin => draw_skin(model, genome, &world.environment),
+                ViewMode::Skeleton => draw_skeleton(model, &world.environment),
+                ViewMode::Blood => draw_blood(model, &world.environment),
+                ViewMode::Respiratory => {
+                    organs::draw_lungs(model, genome, &world.environment);
+                    organs::draw_translucent_body(model, &world.environment);
+                }
+                ViewMode::Digestive => {
+                    organs::draw_digestive(model, &world.environment);
+                    organs::draw_translucent_body(model, &world.environment);
+                }
+                ViewMode::Nervous => {
+                    nervous::draw_system(model, &world.environment);
+                    organs::draw_translucent_body(model, &world.environment);
+                }
+            }
+        } else {
+            draw_skin(model, genome, &world.environment);
+        }
+        unsafe {
+            get_internal_gl().quad_gl.pop_model_matrix();
+        }
     }
-    match view {
-        ViewMode::Skin => draw_skin(model, genome, env),
-        ViewMode::Skeleton => draw_skeleton(model, env),
-        ViewMode::Blood => draw_blood(model, env),
-        ViewMode::Respiratory => {
-            organs::draw_lungs(model, env);
-            organs::draw_translucent_body(model, env);
-        }
-        ViewMode::Digestive => {
-            organs::draw_digestive(model, env);
-            organs::draw_translucent_body(model, env);
-        }
-        ViewMode::Nervous => {
-            nervous::draw_system(model, env);
-            organs::draw_translucent_body(model, env);
-        }
+
+    if world.predator.active {
+        draw_predator(world.predator.position, world.environment.day);
     }
-    unsafe {
-        get_internal_gl().quad_gl.pop_model_matrix();
+
+    // Proies et œufs ont leur propre position dans le plan du sol.
+    for prey in &world.prey {
+        let radius = if prey.kind == crate::ecosystem::PreyKind::Worm { 0.10 } else { 0.075 };
+        ellipsoid(vec3(prey.position.x, 0.13, prey.position.y), vec3(radius * 1.6, radius, radius), prey.kind.color());
+    }
+    for egg in &world.eggs {
+        ellipsoid(vec3(egg.position.x, 0.16, egg.position.y), vec3(0.18, 0.12, 0.14), Color::new(0.93, 0.83, 0.55, 1.0));
+    }
+}
+
+/// Indicateurs en coordonnées écran, dessinés après le retour à la caméra UI.
+pub fn draw_population_indicators(world: &Ecosystem, camera: &Camera3D, viewport: Rect) {
+    for agent in &world.agents {
+        let anchor = agent.model.position + vec3(0.0, 1.58, 0.0);
+        let point = world_to_screen(camera, anchor, viewport);
+        if point.x < viewport.x + 12.0 || point.x > viewport.x + viewport.w - 12.0
+            || point.y < viewport.y + 8.0 || point.y > viewport.y + viewport.h - 18.0
+        {
+            continue;
+        }
+        draw_rectangle(point.x - 18.0, point.y, 36.0, 5.0, Color::new(0.08, 0.10, 0.08, 0.82));
+        let energy_color = if agent.energy > 55.0 {
+            Color::new(0.24, 0.72, 0.38, 1.0)
+        } else if agent.energy > 25.0 {
+            Color::new(0.89, 0.65, 0.20, 1.0)
+        } else {
+            Color::new(0.80, 0.23, 0.20, 1.0)
+        };
+        draw_rectangle(point.x - 18.0, point.y, 36.0 * (agent.energy / 100.0), 5.0, energy_color);
+        draw_text(
+            &format!("{} G{}", agent.activity.symbol(), agent.generation),
+            point.x - 19.0,
+            point.y - 5.0,
+            14.0,
+            WHITE,
+        );
+        if agent.id == world.selected_id {
+            draw_circle_lines(point.x, point.y + 14.0, 22.0, 1.5, Color::new(0.79, 0.39, 0.26, 1.0));
+        }
     }
 }
 
@@ -59,13 +136,37 @@ fn draw_skin(model: &Salamander3D, genome: &Genome, env: &Environment) {
     ellipsoid(vec3(-1.42, 0.78, 0.0), vec3(0.28, 0.085, 0.23), belly);
     ellipsoid(vec3(0.10, 0.67, 0.0), vec3(0.72, 0.12, 0.31), belly);
 
-    for i in 0..14 {
-        let t = i as f32 / 14.0;
-        let x = 0.86 + t * 1.66;
-        let y = 0.88 - t * 0.32;
-        let radius = (0.23 * (1.0 - t) + 0.018) * phenotype.body_thickness;
-        let sway = (model.time * 2.2 + t * 5.0).sin() * 0.055;
-        ellipsoid(vec3(x, y, sway), vec3(0.16 * (1.0 - t) + 0.075, radius, radius * 0.90), skin);
+    // La peau caudale épouse maintenant les segments Rapier synchronisés ;
+    // plus d'oscillation graphique indépendante du squelette physique.
+    let tail_bones: Vec<_> = model.bones.iter()
+        .filter(|bone| bone.name.starts_with("Queue "))
+        .collect();
+    let tail_count = tail_bones.len().max(1) as f32;
+    for (index, bone) in tail_bones.iter().enumerate() {
+        let axis = bone.end - bone.start;
+        let length = axis.length();
+        let angle = axis.y.atan2(axis.x);
+        let center = (bone.start + bone.end) * 0.5;
+        let progress = (index as f32 + 0.5) / tail_count;
+        let radius = (bone.radius * 8.2).max(0.035)
+            * phenotype.body_thickness;
+        let half_length = (length * 0.72 + radius * 0.35).max(0.075);
+        draw_oriented_ellipsoid(
+            center,
+            vec3(half_length, radius, radius * 0.90),
+            angle,
+            skin,
+        );
+        // Une petite superposition régulière masque les joints entre segments.
+        let dorsal = center + vec3(0.0, radius * 0.20, 0.0);
+        if index + 1 < tail_bones.len() {
+            ellipsoid(
+                dorsal,
+                vec3(half_length * 0.52, radius * 0.78, radius * 0.72),
+                skin,
+            );
+        }
+        let _ = progress;
     }
 
     for bone in &model.bones {
@@ -78,7 +179,7 @@ fn draw_skin(model: &Salamander3D, genome: &Genome, env: &Environment) {
     let k = phenotype.body_thickness;
     for i in 0..phenotype.spot_count {
         let t = if phenotype.spot_count <= 1 { 0.5 } else { i as f32 / (phenotype.spot_count - 1) as f32 };
-        let x = -0.55 + t * 1.48;
+        let x = -0.55 + t * 1.48 * phenotype.body_size;
         for side in [-1.0_f32, 1.0] {
             let z = side * (0.17 + 0.025 * (t * 5.0).sin());
             let u = (x - 0.05) / 1.02;
@@ -89,9 +190,54 @@ fn draw_skin(model: &Salamander3D, genome: &Genome, env: &Environment) {
     }
 
     for side in [-1.0_f32, 1.0] {
-        ellipsoid(vec3(-1.24, 1.12, side * 0.235), vec3(0.085, 0.085, 0.045), shade(Color::new(0.42, 0.62, 0.30, 1.0), factor));
-        ellipsoid(vec3(-1.24, 1.12, side * 0.272), vec3(0.052, 0.052, 0.025), Color::new(0.02, 0.025, 0.018, 1.0));
+        let eye = vec3(-1.24, 1.12, side * 0.235);
+        let eye_open = (1.0 - model.blink * 0.96).max(0.04);
+        ellipsoid(eye, vec3(0.085, 0.085 * eye_open, 0.045), shade(Color::new(0.42, 0.62, 0.30, 1.0), factor));
+        ellipsoid(vec3(-1.24, 1.12, side * 0.272), vec3(0.052, 0.052 * eye_open, 0.025), Color::new(0.02, 0.025, 0.018, 1.0));
+        if model.blink > 0.08 {
+            ellipsoid(vec3(-1.24, 1.135 - model.blink * 0.025, side * 0.245), vec3(0.092, 0.075 * model.blink, 0.052), skin);
+        }
     }
+    if model.swimming {
+        draw_aquatic_tail_fold(phenotype.tail_len);
+    }
+}
+
+fn draw_oriented_ellipsoid(center: Vec3, radii: Vec3, angle: f32, color: Color) {
+    unsafe {
+        get_internal_gl().quad_gl.push_model_matrix(
+            Mat4::from_translation(center) * Mat4::from_rotation_z(angle),
+        );
+    }
+    ellipsoid(Vec3::ZERO, radii, color);
+    unsafe {
+        get_internal_gl().quad_gl.pop_model_matrix();
+    }
+}
+
+fn draw_aquatic_tail_fold(tail_len: f32) {
+    let tail = tail_len.clamp(0.65, 1.45);
+    let start = 1.02;
+    let end = start + 1.62 * tail;
+    // Une nageoire caudale est dorsale/ventrale et se rétrécit vers le bout :
+    // la pointe est orientée dans le sens de la queue (+X local).
+    let points = [
+        vec3(start, 0.91, -0.012),
+        vec3(start + 0.42 * tail, 1.015, -0.012),
+        vec3(end, 0.91, -0.012),
+        vec3(start + 0.42 * tail, 0.805, -0.012),
+        vec3(start, 0.91, 0.012),
+        vec3(start + 0.42 * tail, 1.015, 0.012),
+        vec3(end, 0.91, 0.012),
+        vec3(start + 0.42 * tail, 0.805, 0.012),
+    ];
+    let color = Color::new(0.28, 0.52, 0.34, 0.48);
+    let mut vertices = Vec::with_capacity(points.len());
+    for point in points {
+        vertices.push(Vertex::new2(point, vec2(point.x / end, point.y), color));
+    }
+    let indices = vec![0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6];
+    draw_mesh(&Mesh { vertices, indices, texture: None });
 }
 
 fn draw_skeleton(model: &Salamander3D, env: &Environment) {

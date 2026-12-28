@@ -26,10 +26,14 @@ jobs:
           fi
           git checkout --detach FETCH_HEAD
       - uses: dtolnay/rust-toolchain@stable
-      - name: Check all targets
+      - name: Build all targets
         env:
           RUSTFLAGS: -D warnings
         run: cargo build --all-targets
+      - name: Run unit tests
+        env:
+          RUSTFLAGS: -D warnings
+        run: cargo test --all-targets
 
   windows-gnu-check:
     name: Windows GNU target check
