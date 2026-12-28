@@ -23,7 +23,7 @@ jobs:
       - name: Check all targets
         env:
           RUSTFLAGS: -D warnings
-        run: cargo check --all-targets -- -D warnings
+        run: cargo check --all-targets
 
   windows-gnu-check:
     name: Windows GNU target check
