@@ -50,16 +50,6 @@ async fn main() {
         let selected_position = world.agent_position(world.selected_id).unwrap_or(Vec3::ZERO);
         camera.update(pointer_over_ui, tool == InteractionMode::Camera, selected_position + vec3(0.0, 0.72, 0.0));
 
-        // Arrows move the observation camera through the habitat, independently
-        // from ZQSD, which are reserved for the selected salamander.
-        if tool == InteractionMode::Camera && !pointer_over_ui {
-            let pan_speed = 7.0 * dt * world.time_scale.sqrt();
-            if is_key_down(KeyCode::Left) { camera.target.x -= pan_speed; }
-            if is_key_down(KeyCode::Right) { camera.target.x += pan_speed; }
-            if is_key_down(KeyCode::Up) { camera.target.z -= pan_speed; }
-            if is_key_down(KeyCode::Down) { camera.target.z += pan_speed; }
-        }
-
         let camera3d = camera.to_camera(viewport);
         let (mx, my) = mouse_position();
         let mouse = vec2(mx, my);
@@ -76,8 +66,10 @@ async fn main() {
         }
 
         let mut input = vec2(
-            (is_key_down(KeyCode::D) as i32 - is_key_down(KeyCode::Q) as i32) as f32,
-            (is_key_down(KeyCode::S) as i32 - is_key_down(KeyCode::Z) as i32) as f32,
+            ((is_key_down(KeyCode::D) || is_key_down(KeyCode::Right)) as i32
+                - (is_key_down(KeyCode::Q) || is_key_down(KeyCode::Left)) as i32) as f32,
+            ((is_key_down(KeyCode::S) || is_key_down(KeyCode::Down)) as i32
+                - (is_key_down(KeyCode::Z) || is_key_down(KeyCode::Up)) as i32) as f32,
         );
         if input.length_squared() > 0.0 {
             input = input.normalize();
