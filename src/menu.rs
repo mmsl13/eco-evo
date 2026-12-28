@@ -80,7 +80,7 @@ pub fn draw_menu(
 }
 
 fn handle_shortcuts(view: &mut ViewMode, tool: &mut InteractionMode, action: &mut UiAction) {
-    if is_key_pressed(KeyCode::Q) { *tool = InteractionMode::Camera; }
+    if is_key_pressed(KeyCode::V) { *tool = InteractionMode::Camera; }
     if is_key_pressed(KeyCode::G) { *tool = InteractionMode::Grab; }
     if is_key_pressed(KeyCode::I) { *tool = InteractionMode::Inspect; }
     if is_key_pressed(KeyCode::Key1) { *view = ViewMode::Skin; }
@@ -250,7 +250,7 @@ fn draw_scroll_content(
     let segment_gap = 6.0;
     let segment_width = (width - segment_gap * 2.0) / 3.0;
     let tools = [
-        ("Caméra · Q", InteractionMode::Camera),
+        ("Caméra · V", InteractionMode::Camera),
         ("Saisir · G", InteractionMode::Grab),
         ("Infos · I", InteractionMode::Inspect),
     ];
