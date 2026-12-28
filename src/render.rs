@@ -29,7 +29,16 @@ pub fn draw_scene(model: &Salamander3D, genome: &Genome, view: ViewMode, env: &E
 }
 
 fn draw_terrain(env: &Environment) {
-    let color = shade(env.ground_color(), env.ambient_factor());
+    let light = env.light_direction().normalize();
+    let gravity_factor = (env.gravity / 9.81).clamp(0.7, 1.3);
+    let light_factor = env.ambient_factor() * (0.90 + light.y.abs() * 0.10);
+    let ground = env.ground_color();
+    let color = Color::new(
+        ground.r * light_factor * gravity_factor.min(1.0),
+        ground.g * light_factor,
+        ground.b * light_factor,
+        1.0,
+    );
     // Un seul plan continu : supprime les triangles et bandes du maillage précédent.
     draw_plane(
         vec3(0.0, env.ground_level - 0.025, 0.0),
