@@ -19,9 +19,9 @@ pub fn draw_menu(
     selected: bool,
     dragging: bool,
 ) -> UiAction {
-    let screen = Rect::new(0.0, 0.0, screen_width(), screen_height());
-    let menu_camera = Camera2D::from_display_rect(screen);
-    set_camera(&menu_camera);
+    // La camera 2D par defaut de Macroquad utilise les coordonnees ecran
+    // (origine en haut a gauche). from_display_rect inversait le texte verticalement.
+    set_default_camera();
 
     let mut action = UiAction {
         mutate: false,
