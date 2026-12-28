@@ -110,7 +110,7 @@ fn draw_sidebar(
     draw_rectangle(x, y, w, h, Color::new(0.045, 0.075, 0.078, 0.98));
     draw_rectangle_lines(x, y, w, h, 1.5, Color::new(0.23, 0.43, 0.37, 1.0));
     draw_text("POSTE D'EXPLORATION", x + 17.0, y + 29.0, 18.0, Color::new(0.78, 0.91, 0.82, 1.0));
-    draw_text("Choisissez une action", x + 17.0, y + 49.0, 13.0, LIGHTGRAY);
+    draw_text(&model.species, x + 17.0, y + 49.0, 13.0, LIGHTGRAY);
 
     let mouse = {
         let (mx, my) = mouse_position();
