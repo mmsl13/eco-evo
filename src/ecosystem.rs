@@ -5,7 +5,7 @@ use rapier2d::{
     prelude::{
         BroadPhaseMultiSap, CCDSolver, ColliderBuilder, ColliderSet, DefaultBroadPhase,
         ImpulseJointSet, IntegrationParameters, IslandManager, MultibodyJointSet,
-        NarrowPhase, PhysicsPipeline, RigidBodyBuilder, RigidBodySet,
+        NarrowPhase, PhysicsPipeline, RigidBodySet,
     },
 };
 
@@ -299,7 +299,7 @@ impl Ecosystem {
             ccd: CCDSolver::new(),
         };
         world.integration.dt = FIXED_DT;
-        world.integration.num_solver_iterations = 8;
+        world.integration.num_solver_iterations = std::num::NonZeroUsize::new(8).unwrap();
         world.create_boundaries();
 
         for i in 0..POPULATION_SIZE {
@@ -525,13 +525,13 @@ impl Ecosystem {
 
             if let Some(body) = self.bodies.get_mut(agent.rig.torso) {
                 let velocity = *body.linvel();
-                let desired_velocity = if desired.length_squared() > 0.01 {
-                    desired.normalize() * speed
+                let desired_direction = if desired.length_squared() > 0.01 {
+                    desired.normalize()
                 } else {
-                    Vector2::new(0.0, 0.0)
+                    Vec2::ZERO
                 };
-                let steering = (Vector2::new(desired_velocity.x, desired_velocity.y)
-                    - Vector2::new(velocity.x, velocity.y)) * (5.0 + agent.genome.muscle_force * 6.0);
+                let desired_velocity = Vector2::new(desired_direction.x * speed, desired_direction.y * speed);
+                let steering = (desired_velocity - velocity) * (5.0 + agent.genome.muscle_force * 6.0);
                 body.add_force(steering, true);
                 if velocity.norm() > 0.04 {
                     agent.heading = velocity.y.atan2(velocity.x);

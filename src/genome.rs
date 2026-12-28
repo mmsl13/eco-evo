@@ -92,50 +92,46 @@ impl Genome {
     pub fn mutate(&mut self, mutation_rate: f32) {
         let mut rng = rand::thread_rng();
         let rate = mutation_rate.clamp(0.0001, 0.5);
-        let mut vary = |value: &mut f32, scale: f32, min: f32, max: f32| {
-            *value = (*value + rng.gen_range(-scale..scale) * rate.sqrt()).clamp(min, max);
-        };
-
-        vary(&mut self.femur_len, 0.12, 0.22, 0.72);
-        vary(&mut self.shin_len, 0.12, 0.20, 0.68);
-        vary(&mut self.body_size, 0.16, 0.65, 1.45);
-        vary(&mut self.tail_len, 0.18, 0.65, 1.45);
-        vary(&mut self.skin_green, 0.22, 0.0, 1.0);
-        vary(&mut self.skin_yellow, 0.22, 0.0, 1.0);
-        vary(&mut self.skin_perm, 0.22, 0.10, 1.0);
-        vary(&mut self.spots, 3.0, 1.0, 18.0);
-        vary(&mut self.body_thickness, 0.16, 0.7, 1.4);
-        vary(&mut self.muscle_force, 0.24, 0.15, 1.0);
-        vary(&mut self.metabolic_rate, 0.22, 0.15, 1.2);
-        vary(&mut self.lung_capacity, 0.22, 0.15, 1.0);
-        vary(&mut self.venom_potency, 0.25, 0.0, 1.0);
-        vary(&mut self.eye_sensitivity, 0.22, 0.1, 1.0);
-        vary(&mut self.aggression, 0.24, 0.0, 1.0);
-        vary(&mut self.hunger_drive, 0.22, 0.0, 1.0);
-        vary(&mut self.fear_predators, 0.22, 0.0, 1.0);
-        vary(&mut self.activity_diurnal, 0.22, 0.0, 1.0);
+        vary(&mut rng, &mut self.femur_len, 0.12, 0.22, 0.72, rate);
+        vary(&mut rng, &mut self.shin_len, 0.12, 0.20, 0.68, rate);
+        vary(&mut rng, &mut self.body_size, 0.16, 0.65, 1.45, rate);
+        vary(&mut rng, &mut self.tail_len, 0.18, 0.65, 1.45, rate);
+        vary(&mut rng, &mut self.skin_green, 0.22, 0.0, 1.0, rate);
+        vary(&mut rng, &mut self.skin_yellow, 0.22, 0.0, 1.0, rate);
+        vary(&mut rng, &mut self.skin_perm, 0.22, 0.10, 1.0, rate);
+        vary(&mut rng, &mut self.spots, 3.0, 1.0, 18.0, rate);
+        vary(&mut rng, &mut self.body_thickness, 0.16, 0.7, 1.4, rate);
+        vary(&mut rng, &mut self.muscle_force, 0.24, 0.15, 1.0, rate);
+        vary(&mut rng, &mut self.metabolic_rate, 0.22, 0.15, 1.2, rate);
+        vary(&mut rng, &mut self.lung_capacity, 0.22, 0.15, 1.0, rate);
+        vary(&mut rng, &mut self.venom_potency, 0.25, 0.0, 1.0, rate);
+        vary(&mut rng, &mut self.eye_sensitivity, 0.22, 0.1, 1.0, rate);
+        vary(&mut rng, &mut self.aggression, 0.24, 0.0, 1.0, rate);
+        vary(&mut rng, &mut self.hunger_drive, 0.22, 0.0, 1.0, rate);
+        vary(&mut rng, &mut self.fear_predators, 0.22, 0.0, 1.0, rate);
+        vary(&mut rng, &mut self.activity_diurnal, 0.22, 0.0, 1.0, rate);
 
         // Rare sauts adaptatifs, distincts des variations fines.
         if rng.gen_bool((rate * 0.35).clamp(0.002, 0.10) as f64) {
             match rng.gen_range(0..18) {
-                0 => vary(&mut self.femur_len, 0.22, 0.22, 0.72),
-                1 => vary(&mut self.shin_len, 0.22, 0.20, 0.68),
-                2 => vary(&mut self.body_size, 0.32, 0.65, 1.45),
-                3 => vary(&mut self.tail_len, 0.35, 0.65, 1.45),
-                4 => vary(&mut self.skin_green, 0.45, 0.0, 1.0),
-                5 => vary(&mut self.skin_yellow, 0.45, 0.0, 1.0),
-                6 => vary(&mut self.skin_perm, 0.4, 0.10, 1.0),
-                7 => vary(&mut self.spots, 5.0, 1.0, 18.0),
-                8 => vary(&mut self.body_thickness, 0.3, 0.7, 1.4),
-                9 => vary(&mut self.muscle_force, 0.4, 0.15, 1.0),
-                10 => vary(&mut self.metabolic_rate, 0.4, 0.15, 1.2),
-                11 => vary(&mut self.lung_capacity, 0.4, 0.15, 1.0),
-                12 => vary(&mut self.venom_potency, 0.5, 0.0, 1.0),
-                13 => vary(&mut self.eye_sensitivity, 0.4, 0.1, 1.0),
-                14 => vary(&mut self.aggression, 0.4, 0.0, 1.0),
-                15 => vary(&mut self.hunger_drive, 0.4, 0.0, 1.0),
-                16 => vary(&mut self.fear_predators, 0.4, 0.0, 1.0),
-                _ => vary(&mut self.activity_diurnal, 0.4, 0.0, 1.0),
+                0 => vary(&mut rng, &mut self.femur_len, 0.22, 0.22, 0.72, rate),
+                1 => vary(&mut rng, &mut self.shin_len, 0.22, 0.20, 0.68, rate),
+                2 => vary(&mut rng, &mut self.body_size, 0.32, 0.65, 1.45, rate),
+                3 => vary(&mut rng, &mut self.tail_len, 0.35, 0.65, 1.45, rate),
+                4 => vary(&mut rng, &mut self.skin_green, 0.45, 0.0, 1.0, rate),
+                5 => vary(&mut rng, &mut self.skin_yellow, 0.45, 0.0, 1.0, rate),
+                6 => vary(&mut rng, &mut self.skin_perm, 0.4, 0.10, 1.0, rate),
+                7 => vary(&mut rng, &mut self.spots, 5.0, 1.0, 18.0, rate),
+                8 => vary(&mut rng, &mut self.body_thickness, 0.3, 0.7, 1.4, rate),
+                9 => vary(&mut rng, &mut self.muscle_force, 0.4, 0.15, 1.0, rate),
+                10 => vary(&mut rng, &mut self.metabolic_rate, 0.4, 0.15, 1.2, rate),
+                11 => vary(&mut rng, &mut self.lung_capacity, 0.4, 0.15, 1.0, rate),
+                12 => vary(&mut rng, &mut self.venom_potency, 0.5, 0.0, 1.0, rate),
+                13 => vary(&mut rng, &mut self.eye_sensitivity, 0.4, 0.1, 1.0, rate),
+                14 => vary(&mut rng, &mut self.aggression, 0.4, 0.0, 1.0, rate),
+                15 => vary(&mut rng, &mut self.hunger_drive, 0.4, 0.0, 1.0, rate),
+                16 => vary(&mut rng, &mut self.fear_predators, 0.4, 0.0, 1.0, rate),
+                _ => vary(&mut rng, &mut self.activity_diurnal, 0.4, 0.0, 1.0, rate),
             }
         }
     }
@@ -171,4 +167,15 @@ impl Genome {
 
 impl Default for Genome {
     fn default() -> Self { Self::default_salamander() }
+}
+
+fn vary<R: Rng + ?Sized>(
+    rng: &mut R,
+    value: &mut f32,
+    scale: f32,
+    minimum: f32,
+    maximum: f32,
+    rate: f32,
+) {
+    *value = (*value + rng.gen_range(-scale..scale) * rate.sqrt()).clamp(minimum, maximum);
 }
