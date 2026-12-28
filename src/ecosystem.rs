@@ -1,28 +1,101 @@
-use macroquad::prelude::{Color, vec3};
+use macroquad::prelude::{vec2, Color, Vec2, Vec3, vec3};
+use rand::Rng;
+use rapier2d::{
+    na::Vector2,
+    prelude::{
+        BroadPhaseMultiSap, CCDSolver, ColliderBuilder, ColliderSet, DefaultBroadPhase,
+        ImpulseJointSet, IntegrationParameters, IslandManager, MultibodyJointSet,
+        NarrowPhase, PhysicsPipeline, RigidBodyBuilder, RigidBodySet,
+    },
+};
 
-/// Paramètres simplifiés du biotope : gravité, humidité et cycle lumineux.
+use crate::{
+    anatomy::{PhysicsRig, Salamander3D},
+    blueprint::Blueprint,
+    genome::Genome,
+};
+
+const POPULATION_SIZE: usize = 20;
+const WORLD_HALF_SIZE: f32 = 26.0;
+const FIXED_DT: f32 = 1.0 / 60.0;
+const MAX_SUBSTEPS: usize = 16;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Activity {
+    Exploring,
+    Hunting,
+    Feeding,
+    Swimming,
+    SeekingWater,
+    Resting,
+}
+
+impl Activity {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Exploring => "Exploration",
+            Self::Hunting => "Chasse",
+            Self::Feeding => "Alimentation",
+            Self::Swimming => "Nage",
+            Self::SeekingWater => "Recherche d’eau",
+            Self::Resting => "Repos",
+        }
+    }
+
+    pub fn symbol(self) -> &'static str {
+        match self {
+            Self::Exploring => "•",
+            Self::Hunting => "⌕",
+            Self::Feeding => "+",
+            Self::Swimming => "~",
+            Self::SeekingWater => "≈",
+            Self::Resting => "Z",
+        }
+    }
+}
+
+/// Climat du biotope : cycle lumineux, température et humidité.
 pub struct Environment {
     pub gravity: f32,
     pub humidity: f32,
+    pub temperature: f32,
     pub ground_level: f32,
     pub day: bool,
     pub elapsed: f32,
+    pub manual_day: Option<bool>,
 }
 
 impl Default for Environment {
     fn default() -> Self {
-        Self { gravity: 9.81, humidity: 0.82, ground_level: -0.08, day: true, elapsed: 0.0 }
+        Self {
+            gravity: 9.81,
+            humidity: 0.82,
+            temperature: 19.0,
+            ground_level: -0.08,
+            day: true,
+            elapsed: 0.0,
+            manual_day: None,
+        }
     }
 }
 
 impl Environment {
     pub fn update(&mut self, dt: f32) {
         self.elapsed += dt;
-        self.humidity = (0.82 + (self.elapsed * 0.08).sin() * 0.04).clamp(0.65, 0.98);
+        let cycle = (self.elapsed / 90.0).rem_euclid(2.0);
+        self.day = self.manual_day.unwrap_or(cycle < 1.0);
+        let daylight = if self.day { 1.0 } else { 0.0 };
+        let night_factor = 1.0 - daylight;
+        self.temperature = 20.0 + daylight * 3.0 - night_factor * 4.0
+            + (self.elapsed * 0.035).sin() * 1.2;
+        self.humidity = (0.70 + night_factor * 0.18
+            + (self.elapsed * 0.045).sin() * 0.055).clamp(0.55, 0.99);
     }
 
     pub fn toggle_day_night(&mut self) {
-        self.day = !self.day;
+        let next = !self.day;
+        self.manual_day = Some(next);
+        self.day = next;
     }
 
     pub fn reset_world(&mut self) {
@@ -30,7 +103,11 @@ impl Environment {
     }
 
     pub fn sky_color(&self) -> Color {
-        if self.day { Color::new(0.78, 0.82, 0.80, 1.0) } else { Color::new(0.035, 0.055, 0.11, 1.0) }
+        if self.day {
+            Color::new(0.78, 0.87, 0.87, 1.0)
+        } else {
+            Color::new(0.035, 0.055, 0.11, 1.0)
+        }
     }
 
     pub fn ground_color(&self) -> Color {
@@ -46,10 +123,630 @@ impl Environment {
     }
 
     pub fn detail_color(&self) -> Color {
-        if self.day { Color::new(0.34, 0.39, 0.30, 1.0) } else { Color::new(0.09, 0.14, 0.20, 1.0) }
+        if self.day {
+            Color::new(0.34, 0.39, 0.30, 1.0)
+        } else {
+            Color::new(0.09, 0.14, 0.20, 1.0)
+        }
     }
 
-    pub fn light_direction(&self) -> macroquad::prelude::Vec3 {
+    pub fn light_direction(&self) -> Vec3 {
         if self.day { vec3(-0.45, -1.0, -0.25) } else { vec3(0.25, -0.7, 0.45) }
+    }
+
+    /// Plan d'eau principal et flaques temporaires, dans le plan physique X/Z.
+    pub fn is_wet(&self, x: f32, z: f32) -> bool {
+        let lake = ((x - 6.0) / 18.0).powi(2) + ((z + 18.0) / 10.85).powi(2) <= 1.0;
+        let pools = [
+            (-8.5_f32, 4.0_f32, 2.0_f32),
+            (-3.5, -5.0, 1.5),
+            (11.0, -5.0, 1.7),
+            (2.0, 8.5, 1.2),
+        ];
+        lake || pools.iter().any(|(px, pz, radius)| {
+            (x - px).powi(2) + (z - pz).powi(2) <= radius.powi(2)
+        })
+    }
+
+    pub fn nearest_wet_spot(&self, position: Vec2) -> Vec2 {
+        let points = [
+            vec2(6.0, -18.0),
+            vec2(-8.5, 4.0),
+            vec2(-3.5, -5.0),
+            vec2(11.0, -5.0),
+            vec2(2.0, 8.5),
+        ];
+        points.into_iter().min_by(|a, b| {
+            (*a - position).length_squared().total_cmp(&(*b - position).length_squared())
+        }).unwrap_or(vec2(6.0, -18.0))
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PreyKind {
+    Worm,
+    Insect,
+}
+
+impl PreyKind {
+    pub fn color(self) -> Color {
+        match self {
+            Self::Worm => Color::new(0.78, 0.38, 0.28, 1.0),
+            Self::Insect => Color::new(0.88, 0.72, 0.24, 1.0),
+        }
+    }
+
+    pub fn energy(self) -> f32 {
+        match self {
+            Self::Worm => 21.0,
+            Self::Insect => 13.0,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Prey {
+    pub id: u32,
+    pub kind: PreyKind,
+    pub position: Vec2,
+    pub age: f32,
+}
+
+#[derive(Clone, Debug)]
+pub struct Egg {
+    pub id: u32,
+    pub position: Vec2,
+    pub genome: Genome,
+    pub generation: u64,
+    pub incubation: f32,
+}
+
+pub struct SalamanderAgent {
+    pub id: u32,
+    pub genome: Genome,
+    pub model: Salamander3D,
+    pub rig: PhysicsRig,
+    pub energy: f32,
+    pub hunger: f32,
+    pub hydration: f32,
+    pub age: f32,
+    pub generation: u64,
+    pub heart_bpm: f32,
+    pub activity: Activity,
+    pub heading: f32,
+    pub swimming: bool,
+    pub target: Vec2,
+    pub reproduction_cooldown: f32,
+    pub blink_phase: f32,
+}
+
+impl SalamanderAgent {
+    pub fn world_position(&self, bodies: &RigidBodySet) -> Vec2 {
+        bodies.get(self.rig.torso)
+            .map(|body| vec2(body.translation().x, body.translation().y))
+            .unwrap_or(self.target)
+    }
+
+    pub fn display_position(&self, bodies: &RigidBodySet) -> Vec3 {
+        let p = self.world_position(bodies);
+        vec3(p.x, 0.0, p.y)
+    }
+
+    pub fn is_alive(&self) -> bool {
+        self.energy > 0.0 && self.hydration > 0.025 && self.age < 720.0
+    }
+
+    pub fn status_label(&self) -> &'static str {
+        self.activity.label()
+    }
+}
+
+pub struct Ecosystem {
+    pub environment: Environment,
+    pub agents: Vec<SalamanderAgent>,
+    pub prey: Vec<Prey>,
+    pub eggs: Vec<Egg>,
+    pub selected_id: u32,
+    pub time_scale: f32,
+    pub elapsed: f32,
+    pub total_births: u64,
+    pub total_deaths: u64,
+    next_id: u32,
+    next_prey_id: u32,
+    next_egg_id: u32,
+    prey_spawn_timer: f32,
+    reproduction_timer: f32,
+    accumulator: f32,
+    pipeline: PhysicsPipeline,
+    integration: IntegrationParameters,
+    islands: IslandManager,
+    broad_phase: DefaultBroadPhase,
+    narrow_phase: NarrowPhase,
+    bodies: RigidBodySet,
+    colliders: ColliderSet,
+    joints: ImpulseJointSet,
+    multibody_joints: MultibodyJointSet,
+    ccd: CCDSolver,
+}
+
+impl Ecosystem {
+    pub fn new(blueprint: &Blueprint) -> Self {
+        let mut world = Self {
+            environment: Environment::default(),
+            agents: Vec::with_capacity(POPULATION_SIZE),
+            prey: Vec::with_capacity(36),
+            eggs: Vec::new(),
+            selected_id: 0,
+            time_scale: 1.0,
+            elapsed: 0.0,
+            total_births: 0,
+            total_deaths: 0,
+            next_id: 1,
+            next_prey_id: 1,
+            next_egg_id: 1,
+            prey_spawn_timer: 0.0,
+            reproduction_timer: 0.0,
+            accumulator: 0.0,
+            pipeline: PhysicsPipeline::new(),
+            integration: IntegrationParameters::default(),
+            islands: IslandManager::new(),
+            broad_phase: BroadPhaseMultiSap::new(),
+            narrow_phase: NarrowPhase::new(),
+            bodies: RigidBodySet::new(),
+            colliders: ColliderSet::new(),
+            joints: ImpulseJointSet::new(),
+            multibody_joints: MultibodyJointSet::new(),
+            ccd: CCDSolver::new(),
+        };
+        world.integration.dt = FIXED_DT;
+        world.integration.num_solver_iterations = 8;
+        world.create_boundaries();
+
+        for i in 0..POPULATION_SIZE {
+            let angle = i as f32 * std::f32::consts::TAU / POPULATION_SIZE as f32;
+            let radius = 5.0 + (i % 3) as f32 * 1.35;
+            let position = vec2(angle.cos() * radius, angle.sin() * radius);
+            let mut genome = Genome::default_salamander();
+            genome.mutate(0.045 + (i as f32 % 4.0) * 0.006);
+            let id = world.allocate_agent_id();
+            let agent = spawn_agent(
+                id, genome, 0, position, blueprint,
+                &mut world.bodies, &mut world.colliders, &mut world.joints,
+            );
+            world.agents.push(agent);
+        }
+
+        for _ in 0..36 {
+            world.spawn_prey();
+        }
+        world.selected_id = world.agents.first().map(|a| a.id).unwrap_or(0);
+        world
+    }
+
+    fn create_boundaries(&mut self) {
+        let wall = 0.55;
+        let h = WORLD_HALF_SIZE;
+        for (center, half) in [
+            (Vector2::new(-h, 0.0), Vector2::new(wall, h)),
+            (Vector2::new(h, 0.0), Vector2::new(wall, h)),
+            (Vector2::new(0.0, -h), Vector2::new(h, wall)),
+            (Vector2::new(0.0, h), Vector2::new(h, wall)),
+        ] {
+            self.colliders.insert(
+                ColliderBuilder::cuboid(half.x, half.y)
+                    .translation(center)
+                    .friction(0.65)
+                    .build(),
+            );
+        }
+    }
+
+    fn allocate_agent_id(&mut self) -> u32 {
+        let id = self.next_id;
+        self.next_id += 1;
+        id
+    }
+
+    fn spawn_prey(&mut self) {
+        let mut rng = rand::thread_rng();
+        let kind = if rng.gen_bool(0.62) { PreyKind::Worm } else { PreyKind::Insect };
+        let mut position = vec2(rng.gen_range(-18.0..18.0), rng.gen_range(-11.0..11.0));
+        if self.environment.is_wet(position.x, position.y) {
+            position.y += 3.5;
+        }
+        self.prey.push(Prey {
+            id: self.next_prey_id,
+            kind,
+            position,
+            age: 0.0,
+        });
+        self.next_prey_id += 1;
+    }
+
+    pub fn set_time_scale(&mut self, speed: f32) {
+        self.time_scale = if (speed - 1.0).abs() < 0.01 {
+            1.0
+        } else if (speed - 2.0).abs() < 0.01 {
+            2.0
+        } else {
+            5.0
+        };
+    }
+
+    pub fn selected(&self) -> Option<&SalamanderAgent> {
+        self.agents.iter().find(|agent| agent.id == self.selected_id)
+    }
+
+    pub fn selected_mut(&mut self) -> Option<&mut SalamanderAgent> {
+        self.agents.iter_mut().find(|agent| agent.id == self.selected_id)
+    }
+
+    pub fn select_at(&mut self, position: Vec2, radius: f32) -> Option<u32> {
+        let found = self.agents.iter()
+            .map(|agent| (agent.id, agent.world_position(&self.bodies)))
+            .filter(|(_, p)| (*p - position).length() <= radius)
+            .min_by(|a, b| {
+                (a.1 - position).length_squared().total_cmp(&(b.1 - position).length_squared())
+            });
+        if let Some((id, _)) = found {
+            self.selected_id = id;
+            Some(id)
+        } else {
+            None
+        }
+    }
+
+    /// Avance la simulation avec un pas fixe, indépendamment du taux d'affichage.
+    pub fn update(
+        &mut self,
+        frame_dt: f32,
+        blueprint: &Blueprint,
+        manual_input: Option<Vec2>,
+        manual_target: Option<Vec2>,
+    ) {
+        let dt = frame_dt.clamp(0.0, 0.05) * self.time_scale;
+        self.environment.update(dt);
+        self.elapsed += dt;
+        self.accumulator = (self.accumulator + dt).min(FIXED_DT * MAX_SUBSTEPS as f32);
+
+        if let Some(target) = manual_target {
+            if let Some(agent) = self.agents.iter_mut().find(|a| a.id == self.selected_id) {
+                agent.target = vec2(target.x.clamp(-WORLD_HALF_SIZE + 1.0, WORLD_HALF_SIZE - 1.0),
+                                    target.y.clamp(-WORLD_HALF_SIZE + 1.0, WORLD_HALF_SIZE - 1.0));
+            }
+        }
+
+        while self.accumulator >= FIXED_DT {
+            self.update_behaviour(FIXED_DT, manual_input);
+            self.pipeline.step(
+                &Vector2::new(0.0, 0.0),
+                &self.integration,
+                &mut self.islands,
+                &mut self.broad_phase,
+                &mut self.narrow_phase,
+                &mut self.bodies,
+                &mut self.colliders,
+                &mut self.joints,
+                &mut self.multibody_joints,
+                &mut self.ccd,
+                None,
+                &(),
+                &(),
+            );
+            self.resolve_food_and_hydration(FIXED_DT);
+            self.accumulator -= FIXED_DT;
+        }
+
+        self.update_prey(dt);
+        self.update_eggs(dt, blueprint);
+        self.reproduction_timer += dt;
+        if self.prey.len() < 26 {
+            self.prey_spawn_timer += dt;
+            if self.prey_spawn_timer >= 3.8 {
+                self.prey_spawn_timer = 0.0;
+                self.spawn_prey();
+            }
+        }
+        self.replace_dead(blueprint);
+        self.try_reproduction(blueprint);
+    }
+
+    fn update_behaviour(&mut self, dt: f32, manual_input: Option<Vec2>) {
+        let environment = &self.environment;
+        let prey = &self.prey;
+        let selected_id = self.selected_id;
+
+        for agent in &mut self.agents {
+            agent.age += dt;
+            agent.reproduction_cooldown = (agent.reproduction_cooldown - dt).max(0.0);
+            let position = agent.world_position(&self.bodies);
+            let wet = environment.is_wet(position.x, position.y);
+            agent.swimming = wet;
+            agent.model.update_with_traits(dt, agent.genome.eye_sensitivity);
+            agent.model.update(dt * 0.35);
+            agent.model.position = vec3(position.x, 0.0, position.y);
+
+            let mut desired = Vec2::ZERO;
+            if agent.id == selected_id {
+                if let Some(input) = manual_input {
+                    desired = input;
+                    if input.length_squared() > 0.01 {
+                        agent.target = position + input.normalize() * 5.0;
+                    }
+                }
+            }
+
+            if desired.length_squared() < 0.01 {
+                if agent.hydration < 0.42 && !wet {
+                    agent.target = environment.nearest_wet_spot(position);
+                    agent.activity = Activity::SeekingWater;
+                } else if agent.hunger > 0.28 || agent.energy < 62.0 {
+                    if let Some(target) = prey.iter()
+                        .min_by(|a, b| (a.position - position).length_squared().total_cmp(&(b.position - position).length_squared()))
+                    {
+                        agent.target = target.position;
+                        agent.activity = Activity::Hunting;
+                    } else {
+                        agent.activity = Activity::Exploring;
+                    }
+                } else if agent.energy < 24.0 {
+                    agent.activity = Activity::Resting;
+                } else {
+                    agent.activity = Activity::Exploring;
+                    let wander = vec2((self.elapsed * 0.3 + agent.id as f32).sin(),
+                                      (self.elapsed * 0.23 + agent.id as f32 * 0.7).cos());
+                    agent.target = position + wander * 3.5;
+                }
+                let delta = agent.target - position;
+                if delta.length_squared() > 0.01 {
+                    desired = delta.normalize();
+                }
+            } else {
+                agent.activity = if wet { Activity::Swimming } else { Activity::Exploring };
+            }
+
+            let speed = if wet { 2.3 } else { 1.45 };
+            let current_activity = if desired.length_squared() > 0.01 { 1.0 } else { 0.28 };
+            let cost = 0.016 * agent.genome.metabolic_rate
+                * agent.genome.body_size.powi(2)
+                * (0.62 + agent.genome.muscle_force * 0.55)
+                * (1.0 + current_activity * 0.65);
+            agent.energy = (agent.energy - cost * dt).clamp(0.0, 100.0);
+            agent.hunger = (agent.hunger + (0.005 + agent.genome.hunger_drive * 0.008) * dt).clamp(0.0, 1.0);
+            if wet {
+                agent.hydration = (agent.hydration + (0.20 + agent.genome.skin_perm * 0.17) * dt).clamp(0.0, 1.0);
+                agent.activity = Activity::Swimming;
+            } else {
+                let dry_rate = (0.0015 + agent.genome.skin_perm * 0.006)
+                    * (1.25 - environment.humidity)
+                    * (1.0 + (environment.temperature - 20.0).max(0.0) * 0.045);
+                agent.hydration = (agent.hydration - dry_rate * dt).clamp(0.0, 1.0);
+            }
+
+            if let Some(body) = self.bodies.get_mut(agent.rig.torso) {
+                let velocity = *body.linvel();
+                let desired_velocity = if desired.length_squared() > 0.01 {
+                    desired.normalize() * speed
+                } else {
+                    Vector2::new(0.0, 0.0)
+                };
+                let steering = (Vector2::new(desired_velocity.x, desired_velocity.y)
+                    - Vector2::new(velocity.x, velocity.y)) * (5.0 + agent.genome.muscle_force * 6.0);
+                body.add_force(steering, true);
+                if velocity.norm() > 0.04 {
+                    agent.heading = velocity.y.atan2(velocity.x);
+                }
+                agent.heart_bpm = 52.0 + velocity.norm() * 16.0 + agent.hunger * 20.0
+                    + (1.0 - agent.hydration) * 12.0;
+            }
+            agent.rig.drive_cpg(&mut self.joints, self.elapsed, wet, agent.genome.muscle_force);
+            let _behaviour_bias = agent.genome.aggression * 0.25 + agent.genome.fear_predators * 0.25
+                + agent.genome.activity_diurnal * 0.25 + agent.genome.venom_potency * 0.25
+                + agent.genome.lung_capacity * 0.25 + agent.genome.eye_sensitivity * 0.25;
+        }
+    }
+
+    fn resolve_food_and_hydration(&mut self, dt: f32) {
+        let mut consumed = Vec::new();
+        for agent in &mut self.agents {
+            let position = agent.world_position(&self.bodies);
+            if let Some((index, prey)) = self.prey.iter().enumerate()
+                .map(|(i, p)| (i, p))
+                .filter(|(_, p)| (p.position - position).length() < 0.62)
+                .min_by(|a, b| (a.1.position - position).length_squared()
+                    .total_cmp(&(b.1.position - position).length_squared()))
+            {
+                if agent.hunger > 0.08 || agent.energy < 88.0 {
+                    agent.energy = (agent.energy + prey.kind.energy()).min(100.0);
+                    agent.hunger = (agent.hunger - 0.30).max(0.0);
+                    agent.activity = Activity::Feeding;
+                    consumed.push(index);
+                }
+            }
+            if self.environment.is_wet(position.x, position.y) {
+                agent.hydration = (agent.hydration + 0.16 * dt).min(1.0);
+            }
+        }
+        consumed.sort_unstable();
+        consumed.dedup();
+        for index in consumed.into_iter().rev() {
+            if index < self.prey.len() {
+                self.prey.remove(index);
+            }
+        }
+    }
+
+    fn update_prey(&mut self, dt: f32) {
+        let mut rng = rand::thread_rng();
+        for prey in &mut self.prey {
+            prey.age += dt;
+            if rng.gen_bool((dt * 0.45).clamp(0.0, 0.08) as f64) {
+                prey.position += vec2(rng.gen_range(-0.25..0.25), rng.gen_range(-0.25..0.25));
+            }
+        }
+        self.prey.retain(|prey| prey.age < 70.0
+            && prey.position.x.abs() < WORLD_HALF_SIZE - 1.0
+            && prey.position.y.abs() < WORLD_HALF_SIZE - 1.0);
+    }
+
+    fn try_reproduction(&mut self, _blueprint: &Blueprint) {
+        if self.eggs.len() >= 5 || self.reproduction_timer < 2.0 {
+            return;
+        }
+        let mut pair = None;
+        'outer: for i in 0..self.agents.len() {
+            if self.agents[i].energy < 78.0 || self.agents[i].age < 50.0
+                || self.agents[i].reproduction_cooldown > 0.0 { continue; }
+            let pos_i = self.agents[i].world_position(&self.bodies);
+            for j in i + 1..self.agents.len() {
+                if self.agents[j].energy < 70.0 || self.agents[j].age < 50.0
+                    || self.agents[j].reproduction_cooldown > 0.0 { continue; }
+                let pos_j = self.agents[j].world_position(&self.bodies);
+                if (pos_i - pos_j).length() < 3.5 {
+                    pair = Some((i, j, (pos_i + pos_j) * 0.5));
+                    break 'outer;
+                }
+            }
+        }
+        if let Some((i, j, position)) = pair {
+            let mut genome = Genome::crossover(&self.agents[i].genome, &self.agents[j].genome);
+            genome.mutate(0.02);
+            let generation = self.agents[i].generation.max(self.agents[j].generation) + 1;
+            self.agents[i].energy -= 24.0;
+            self.agents[j].energy -= 24.0;
+            self.agents[i].reproduction_cooldown = 90.0;
+            self.agents[j].reproduction_cooldown = 90.0;
+            self.eggs.push(Egg {
+                id: self.next_egg_id,
+                position,
+                genome,
+                generation,
+                incubation: 18.0,
+            });
+            self.next_egg_id += 1;
+            self.reproduction_timer = 0.0;
+        }
+    }
+
+    fn update_eggs(&mut self, dt: f32, blueprint: &Blueprint) {
+        for egg in &mut self.eggs {
+            egg.incubation -= dt;
+        }
+        let ready: Vec<usize> = self.eggs.iter().enumerate()
+            .filter_map(|(i, egg)| (egg.incubation <= 0.0).then_some(i))
+            .collect();
+        for index in ready.into_iter().rev() {
+            let egg = self.eggs.remove(index);
+            let replacement = self.agents.iter().enumerate()
+                .min_by(|a, b| a.1.energy.total_cmp(&b.1.energy))
+                .map(|(i, _)| i).unwrap_or(0);
+            self.replace_agent(replacement, egg.genome, egg.generation, egg.position, blueprint);
+            self.total_births += 1;
+        }
+    }
+
+    fn replace_dead(&mut self, blueprint: &Blueprint) {
+        let dead: Vec<usize> = self.agents.iter().enumerate()
+            .filter_map(|(i, agent)| (!agent.is_alive()).then_some(i))
+            .collect();
+        for index in dead {
+            let mut genome = self.agents[index].genome.clone();
+            genome.mutate(0.045);
+            let generation = self.agents[index].generation + 1;
+            let position = vec2(
+                ((self.next_id as f32) * 1.7).sin() * 9.0,
+                ((self.next_id as f32) * 1.13).cos() * 9.0,
+            );
+            self.replace_agent(index, genome, generation, position, blueprint);
+            self.total_deaths += 1;
+            self.total_births += 1;
+        }
+    }
+
+    fn replace_agent(&mut self, index: usize, genome: Genome, generation: u64, position: Vec2, blueprint: &Blueprint) {
+        if index >= self.agents.len() { return; }
+        let old_rig = &self.agents[index].rig;
+        for handle in old_rig.all_bodies() {
+            self.bodies.remove(
+                handle, &mut self.islands, &mut self.colliders,
+                &mut self.joints, &mut self.multibody_joints, true,
+            );
+        }
+        let id = self.allocate_agent_id();
+        let agent = spawn_agent(
+            id, genome, generation, position, blueprint,
+            &mut self.bodies, &mut self.colliders, &mut self.joints,
+        );
+        self.agents[index] = agent;
+        if self.selected_id == self.agents[index].id {
+            self.selected_id = id;
+        }
+    }
+
+    pub fn mutate_generation(&mut self, blueprint: &Blueprint) {
+        for index in 0..self.agents.len() {
+            let genome = {
+                let mut genome = self.agents[index].genome.clone();
+                genome.mutate(0.10);
+                genome
+            };
+            let generation = self.agents[index].generation + 1;
+            let position = self.agents[index].world_position(&self.bodies);
+            self.replace_agent(index, genome, generation, position, blueprint);
+        }
+    }
+
+    pub fn agent_count(&self) -> usize {
+        self.agents.len()
+    }
+
+    pub fn generation_max(&self) -> u64 {
+        self.agents.iter().map(|a| a.generation).max().unwrap_or(0)
+    }
+
+    pub fn average_energy(&self) -> f32 {
+        if self.agents.is_empty() { return 0.0; }
+        self.agents.iter().map(|a| a.energy).sum::<f32>() / self.agents.len() as f32
+    }
+
+    pub fn agent_position(&self, id: u32) -> Option<Vec3> {
+        self.agents.iter().find(|a| a.id == id).map(|a| a.display_position(&self.bodies))
+    }
+}
+
+fn spawn_agent(
+    id: u32,
+    genome: Genome,
+    generation: u64,
+    position: Vec2,
+    blueprint: &Blueprint,
+    bodies: &mut RigidBodySet,
+    colliders: &mut ColliderSet,
+    joints: &mut ImpulseJointSet,
+) -> SalamanderAgent {
+    let rig = PhysicsRig::create(
+        bodies, colliders, joints, Vector2::new(position.x, position.y),
+        &genome, blueprint.bone_density,
+    );
+    let mut model = Salamander3D::new(&genome, blueprint);
+    let blink_phase = id as f32 * 0.91;
+    model.blink_phase = blink_phase;
+    SalamanderAgent {
+        id,
+        genome,
+        model,
+        rig,
+        energy: 82.0,
+        hunger: 0.12,
+        hydration: 0.88,
+        age: 0.0,
+        generation,
+        heart_bpm: 68.0,
+        activity: Activity::Exploring,
+        heading: 0.0,
+        swimming: false,
+        target: position,
+        reproduction_cooldown: 0.0,
+        blink_phase,
     }
 }
