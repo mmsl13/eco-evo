@@ -10,7 +10,7 @@ pub struct OrbitCamera {
 
 impl Default for OrbitCamera {
     fn default() -> Self {
-        Self { yaw: 0.65, pitch: 0.24, distance: 6.8, target: vec3(0.1, 0.83, 0.0) }
+        Self { yaw: 0.72, pitch: 0.30, distance: 9.8, target: vec3(0.15, 0.72, -0.15) }
     }
 }
 
@@ -32,7 +32,7 @@ impl OrbitCamera {
         }
         if !pointer_over_ui {
             let (_, wheel_y) = mouse_wheel();
-            self.distance = (self.distance * (1.0 - wheel_y * 0.09)).clamp(3.0, 15.0);
+            self.distance = (self.distance * (1.0 - wheel_y * 0.09)).clamp(4.0, 22.0);
         }
     }
 

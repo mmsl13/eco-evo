@@ -1,4 +1,4 @@
-use macroquad::prelude::{Color, DARKBLUE, DARKGREEN, GRAY, LIGHTGRAY, vec3};
+use macroquad::prelude::{Color, vec3};
 
 /// Paramètres simplifiés du biotope : gravité, humidité et cycle lumineux.
 pub struct Environment {
@@ -30,11 +30,15 @@ impl Environment {
     }
 
     pub fn sky_color(&self) -> Color {
-        if self.day { LIGHTGRAY } else { Color::new(0.035, 0.055, 0.11, 1.0) }
+        if self.day { Color::new(0.78, 0.82, 0.80, 1.0) } else { Color::new(0.035, 0.055, 0.11, 1.0) }
     }
 
     pub fn ground_color(&self) -> Color {
-        if self.day { DARKGREEN } else { DARKBLUE }
+        if self.day {
+            Color::new(0.14, 0.25, 0.12, 1.0)
+        } else {
+            Color::new(0.025, 0.065, 0.085, 1.0)
+        }
     }
 
     pub fn ambient_factor(&self) -> f32 {
@@ -42,7 +46,7 @@ impl Environment {
     }
 
     pub fn detail_color(&self) -> Color {
-        if self.day { GRAY } else { Color::new(0.16, 0.20, 0.28, 1.0) }
+        if self.day { Color::new(0.34, 0.39, 0.30, 1.0) } else { Color::new(0.09, 0.14, 0.20, 1.0) }
     }
 
     pub fn light_direction(&self) -> macroquad::prelude::Vec3 {

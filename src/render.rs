@@ -4,6 +4,7 @@ use crate::{anatomy::{Bone3D, Salamander3D}, ecosystem::Environment, genome::Gen
 pub fn draw_scene(model: &Salamander3D, genome: &Genome, view: ViewMode, env: &Environment) {
     clear_background(env.sky_color());
     draw_terrain(env);
+    draw_lake(env);
     draw_biotope(env);
     match view {
         ViewMode::Skin => draw_skin(model, genome, env),
@@ -14,24 +15,39 @@ pub fn draw_scene(model: &Salamander3D, genome: &Genome, view: ViewMode, env: &E
 }
 
 fn draw_terrain(env: &Environment) {
-    let cells = 24usize;
-    let extent = 9.0_f32;
+    // Grande clairiere : davantage de subdivisions, sans quadrillage superpose.
+    let cells = 64usize;
+    let extent = 24.0_f32;
     let mut vertices = Vec::with_capacity((cells + 1) * (cells + 1));
     let mut indices = Vec::with_capacity(cells * cells * 6);
     let ground = env.ground_color();
     let light = env.light_direction().normalize();
-    let scale = (env.gravity / 9.81).clamp(0.7, 1.3);
+    let gravity_scale = (env.gravity / 9.81).clamp(0.7, 1.3);
+    let light_factor = env.ambient_factor() * (0.90 + light.y.abs() * 0.10);
+
     for z in 0..=cells {
         for x in 0..=cells {
             let px = -extent + 2.0 * extent * x as f32 / cells as f32;
             let pz = -extent + 2.0 * extent * z as f32 / cells as f32;
-            let relief = (px * 0.7).sin() * (pz * 0.55).cos() * 0.018 * scale;
-            let noise = ((x * 7 + z * 13) % 9) as f32 / 90.0;
-            let base = env.ambient_factor() * (0.82 + light.y.abs() * 0.18);
-            let color = Color::new((ground.r + noise) * base, (ground.g + noise * 1.8) * base, (ground.b + noise * 0.5) * base, 1.0);
-            vertices.push(Vertex::new2(vec3(px, env.ground_level + relief, pz), vec2(x as f32, z as f32), color));
+            // Bruit continu à plusieurs échelles : évite les bandes diagonales répétées.
+            let broad = (px * 0.18 + pz * 0.09).sin() * (pz * 0.21 - px * 0.06).cos();
+            let fine = (px * 0.73 + 1.7).sin() * (pz * 0.61 - 0.8).cos();
+            let relief = (broad * 0.022 + fine * 0.004) * gravity_scale;
+            let tint = 1.0 + broad * 0.075 + fine * 0.025;
+            let color = Color::new(
+                (ground.r * tint + 0.006 * fine) * light_factor,
+                (ground.g * tint + 0.012 * broad) * light_factor,
+                (ground.b * tint + 0.004 * fine) * light_factor,
+                1.0,
+            );
+            vertices.push(Vertex::new2(
+                vec3(px, env.ground_level + relief, pz),
+                vec2(x as f32 / cells as f32, z as f32 / cells as f32),
+                color,
+            ));
         }
     }
+
     for z in 0..cells {
         for x in 0..cells {
             let a = (z * (cells + 1) + x) as u16;
@@ -39,21 +55,85 @@ fn draw_terrain(env: &Environment) {
             indices.extend_from_slice(&[a, b, a + 1, a + 1, b, b + 1]);
         }
     }
+
     draw_mesh(&Mesh { vertices, indices, texture: None });
-    draw_grid(18, 1.0, env.detail_color(), Color::new(0.20, 0.30, 0.22, 0.25));
+}
+
+fn draw_lake(env: &Environment) {
+    // Berge minérale puis surface d'eau légèrement ondulée, placées à l'arrière-plan.
+    let center = vec3(5.2, env.ground_level + 0.018, -5.2);
+    let f = env.ambient_factor();
+    let shore = shade(Color::new(0.48, 0.43, 0.29, 1.0), f);
+    ellipsoid(center, vec3(6.2, 0.055, 3.65), shore);
+
+    let rings = 7usize;
+    let segments = 80usize;
+    let water_center_y = env.ground_level + 0.048;
+    let mut vertices = Vec::with_capacity((rings + 1) * (segments + 1));
+    let mut indices = Vec::with_capacity(rings * segments * 6);
+    for ring in 0..=rings {
+        let radius = ring as f32 / rings as f32;
+        for segment in 0..=segments {
+            let angle = segment as f32 / segments as f32 * 2.0 * std::f32::consts::PI;
+            let wave = (angle * 5.0 + radius * 24.0 + env.elapsed * 0.45).sin();
+            let y = water_center_y + wave * 0.0025 * radius;
+            let ripple = (wave * 0.025 + 1.0).clamp(0.94, 1.04);
+            let color = shade(Color::new(
+                0.075 * ripple,
+                0.31 * ripple,
+                0.43 * ripple + 0.025,
+                1.0,
+            ), f);
+            let x = center.x + angle.cos() * 5.75 * radius;
+            let z = center.z + angle.sin() * 3.18 * radius;
+            vertices.push(Vertex::new2(
+                vec3(x, y, z),
+                vec2(angle / (2.0 * std::f32::consts::PI), radius),
+                color,
+            ));
+        }
+    }
+
+    for ring in 0..rings {
+        for segment in 0..segments {
+            let a = (ring * (segments + 1) + segment) as u16;
+            let b = a + (segments + 1) as u16;
+            indices.extend_from_slice(&[a, b, a + 1, a + 1, b, b + 1]);
+        }
+    }
+    draw_mesh(&Mesh { vertices, indices, texture: None });
+
+    // Quelques reflets fins, mais sans lignes couvrant toute la scène.
+    let reflection = shade(Color::new(0.42, 0.67, 0.72, 1.0), f);
+    for i in 0..5 {
+        let z = center.z - 1.8 + i as f32 * 0.72;
+        let x = center.x - 1.7 + (i as f32 * 1.31).sin() * 0.35;
+        tube(vec3(x, water_center_y + 0.008, z), vec3(x + 1.1, water_center_y + 0.008, z), 0.009, reflection);
+    }
 }
 
 fn draw_biotope(env: &Environment) {
     let f = env.ambient_factor();
-    let rock = shade(Color::new(0.30, 0.33, 0.28, 1.0), f);
+    let rock = shade(env.detail_color(), f);
     let leaf = shade(Color::new(0.10, 0.28 + env.humidity * 0.16, 0.16, 1.0), f);
-    for (x, z, r) in [(-2.8, -1.8, 0.22), (2.9, 1.7, 0.28), (3.4, -2.0, 0.18), (-3.0, 2.1, 0.20)] {
+
+    for (x, z, r) in [
+        (-4.8, -2.8, 0.34), (4.0, 2.8, 0.30), (8.5, -1.5, 0.38),
+        (-7.2, 4.0, 0.27), (10.0, -7.8, 0.32), (-9.0, -6.0, 0.29),
+    ] {
         ellipsoid(vec3(x, env.ground_level + r * 0.55, z), vec3(r * 1.4, r, r), rock);
     }
-    for (x, z) in [(-2.6, 1.1), (2.7, -1.2), (3.3, 2.2), (-3.4, -2.0)] {
-        for i in 0..3 {
-            let h = 0.22 + i as f32 * 0.035;
-            tube(vec3(x, env.ground_level, z), vec3(x + (i as f32 - 1.0) * 0.07, env.ground_level + h, z), 0.012, leaf);
+
+    // Végétation basse et roseaux sur les berges du lac.
+    for (x, z) in [(-3.8, 2.2), (3.3, 3.8), (9.3, -3.1), (10.4, -6.2), (1.0, -7.0), (-8.0, 1.5)] {
+        for i in 0..4 {
+            let h = 0.24 + i as f32 * 0.045;
+            tube(
+                vec3(x, env.ground_level, z),
+                vec3(x + (i as f32 - 1.5) * 0.08, env.ground_level + h, z + 0.04),
+                0.012,
+                leaf,
+            );
         }
     }
 }

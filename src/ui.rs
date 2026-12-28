@@ -12,7 +12,9 @@ pub struct UiAction {
 
 pub fn mouse_over_ui() -> bool {
     let (x, y) = mouse_position();
-    x >= screen_width() - 270.0 || (y <= 52.0 && x <= 660.0)
+    let guide_area = x <= 326.0 && y >= screen_height() - 214.0 && y <= screen_height() - 58.0;
+    let camera_hint = x <= 530.0 && y >= screen_height() - 54.0;
+    x >= screen_width() - 270.0 || (y <= 52.0 && x <= 660.0) || guide_area || camera_hint
 }
 
 pub fn draw_ui(view: &mut ViewMode, genome: &Genome, generation: u64, species: &str, clock: f32, is_day: bool) -> UiAction {
@@ -74,6 +76,9 @@ pub fn draw_ui(view: &mut ViewMode, genome: &Genome, generation: u64, species: &
     draw_rectangle(12.0, screen_height() - 52.0, 510.0, 38.0, Color::new(0.035, 0.055, 0.06, 0.78));
     draw_text("CAMERA  Clic gauche : orbite 360°  |  Molette : zoom  |  Clic droit / R : recentrer", 22.0, screen_height() - 28.0, 15.0, WHITE);
     draw_text("N : jour/nuit   M : mutation   C : croisement   1-4 : couches", 22.0, screen_height() - 9.0, 13.0, Color::new(0.74, 0.83, 0.78, 1.0));
+
+    // Guide fixe, redessiné à chaque frame : une mutation ne le masque jamais.
+    draw_quick_guide();
     action
 }
 
@@ -106,4 +111,21 @@ fn draw_dna_helix(x: f32, y: f32, time: f32) {
         previous_a = Some(a);
         previous_b = Some(b);
     }
+}
+
+fn draw_quick_guide() {
+    let x = 12.0;
+    let y = screen_height() - 210.0;
+    let width = 300.0;
+    let height = 140.0;
+    let panel = Color::new(0.025, 0.055, 0.055, 0.92);
+    let border = Color::new(0.28, 0.62, 0.48, 0.95);
+    draw_rectangle(x, y, width, height, panel);
+    draw_rectangle_lines(x, y, width, height, 1.4, border);
+    draw_text("GUIDE RAPIDE", x + 13.0, y + 23.0, 18.0, Color::new(0.65, 0.93, 0.79, 1.0));
+    draw_text("1-4  Anatomie : peau, squelette, sang, organes", x + 13.0, y + 46.0, 13.0, WHITE);
+    draw_text("N    Basculer entre le jour et la nuit", x + 13.0, y + 65.0, 13.0, WHITE);
+    draw_text("M    Muter l'ADN et creer une generation", x + 13.0, y + 84.0, 13.0, WHITE);
+    draw_text("C    Croiser avec le genome basal", x + 13.0, y + 103.0, 13.0, WHITE);
+    draw_text("Souris : orbite / zoom    R : recentrer", x + 13.0, y + 124.0, 13.0, LIGHTGRAY);
 }
