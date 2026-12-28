@@ -91,7 +91,7 @@ async fn main() {
 
         if action.toggle_day { environment.toggle_day_night(); }
         if action.mutate {
-            genome.mutate();
+            genome.mutate(0.03);
             generation += 1;
             let position = model.position;
             model = Salamander3D::new(&genome, &blueprint);
