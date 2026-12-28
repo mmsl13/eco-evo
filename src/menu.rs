@@ -101,7 +101,7 @@ fn draw_top_bar(fonts: &MenuFonts) {
     text("ECO-EVO", APP_MARGIN, 34.0, 22.0, INK, fonts, true);
     text("Simulation évolutive", APP_MARGIN + 112.0, 33.0, 16.0, MUTED, fonts, false);
 
-    let label = "20 INDIVIDUS · ZQSD / FLÈCHES · CLIC SOL";
+    let label = "ZQSD / CLIC SOL · FLÈCHES : CAMÉRA OU SAISIR";
     let label_width = measure(label, fonts, 14.0, false).width;
     text(label, width - APP_MARGIN - label_width, 32.0, 14.0, MUTED, fonts, true);
 }

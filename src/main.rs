@@ -65,11 +65,25 @@ async fn main() {
             }
         }
 
+        // En mode Caméra, les flèches déplacent la vue ; en mode Saisir,
+        // elles deviennent un second jeu de commandes pour la salamandre.
+        if tool == InteractionMode::Camera && !pointer_over_ui {
+            let pan_speed = 7.0 * dt * world.time_scale.sqrt();
+            if is_key_down(KeyCode::Left) { camera.target.x -= pan_speed; }
+            if is_key_down(KeyCode::Right) { camera.target.x += pan_speed; }
+            if is_key_down(KeyCode::Up) { camera.target.z -= pan_speed; }
+            if is_key_down(KeyCode::Down) { camera.target.z += pan_speed; }
+        }
+        let arrows_move_specimen = tool == InteractionMode::Grab;
         let mut input = vec2(
-            ((is_key_down(KeyCode::D) || is_key_down(KeyCode::Right)) as i32
-                - (is_key_down(KeyCode::Q) || is_key_down(KeyCode::Left)) as i32) as f32,
-            ((is_key_down(KeyCode::S) || is_key_down(KeyCode::Down)) as i32
-                - (is_key_down(KeyCode::Z) || is_key_down(KeyCode::Up)) as i32) as f32,
+            ((is_key_down(KeyCode::D)
+                || (arrows_move_specimen && is_key_down(KeyCode::Right))) as i32
+                - (is_key_down(KeyCode::Q)
+                    || (arrows_move_specimen && is_key_down(KeyCode::Left))) as i32) as f32,
+            ((is_key_down(KeyCode::S)
+                || (arrows_move_specimen && is_key_down(KeyCode::Down))) as i32
+                - (is_key_down(KeyCode::Z)
+                    || (arrows_move_specimen && is_key_down(KeyCode::Up))) as i32) as f32,
         );
         if input.length_squared() > 0.0 {
             input = input.normalize();
