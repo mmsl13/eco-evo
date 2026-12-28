@@ -632,7 +632,7 @@ impl Ecosystem {
                     agent.heading = velocity.y.atan2(velocity.x);
                     // Le rig Rapier pointe son axe +X vers la tête ; il tourne
                     // avec la direction de déplacement comme le modèle affiché.
-                    body.set_rotation(agent.heading, true);
+                    body.set_rotation(rapier2d::na::UnitComplex::new(agent.heading), true);
                 }
                 agent.heart_bpm = 52.0 + velocity.norm() * 16.0 + agent.hunger * 20.0
                     + (1.0 - agent.hydration) * 12.0;
