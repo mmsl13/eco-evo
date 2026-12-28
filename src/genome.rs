@@ -116,7 +116,7 @@ impl Genome {
         vary(&mut self.activity_diurnal, 0.22, 0.0, 1.0);
 
         // Rare sauts adaptatifs, distincts des variations fines.
-        if rng.gen_bool((rate * 0.35).clamp(0.002, 0.10)) {
+        if rng.gen_bool((rate * 0.35).clamp(0.002, 0.10) as f64) {
             match rng.gen_range(0..18) {
                 0 => vary(&mut self.femur_len, 0.22, 0.22, 0.72),
                 1 => vary(&mut self.shin_len, 0.22, 0.20, 0.68),
