@@ -10,19 +10,17 @@ mod scenery;
 mod ui;
 mod menu;
 
-use anatomy::Salamander3D;
 use blueprint::Blueprint;
 use camera::{screen_to_ground, world_to_screen, OrbitCamera};
-use ecosystem::Environment;
-use genome::Genome;
+use ecosystem::Ecosystem;
 use macroquad::prelude::*;
 use ui::{InteractionMode, MenuFonts, MenuState, ViewMode};
 
 fn window_conf() -> Conf {
     Conf {
-        window_title: "ECO-EVO | Anatomie interactive".into(),
-        window_width: 1440,
-        window_height: 900,
+        window_title: "ECO-EVO | Écosystème de salamandres".into(),
+        window_width: 1600,
+        window_height: 960,
         window_resizable: true,
         high_dpi: true,
         ..Default::default()
@@ -33,77 +31,117 @@ fn window_conf() -> Conf {
 async fn main() {
     let fonts = MenuFonts::load().expect("Les polices Inter intégrées doivent être valides");
     let blueprint = Blueprint::load();
-    let mut genome = Genome::default_salamander();
-    let mut generation = 0_u64;
-    let mut model = Salamander3D::new(&genome, &blueprint);
+    let mut world = Ecosystem::new(&blueprint);
     let mut camera = OrbitCamera::default();
-    let mut environment = Environment::default();
     let scenery = scenery::Scenery::new();
     let mut view = ViewMode::Skin;
     let mut tool = InteractionMode::Camera;
-    let mut selected = false;
-    let mut drag_offset: Option<Vec3> = None;
     let mut menu_state = MenuState::default();
 
     loop {
         let dt = get_frame_time().min(0.05);
-        if is_key_pressed(KeyCode::Home) { environment.reset_world(); }
-        environment.update(dt); model.update(dt);
+        if is_key_pressed(KeyCode::Home) {
+            camera.reset();
+            world.environment.reset_world();
+        }
 
         let viewport = ui::scene_viewport();
-        camera.update(ui::mouse_over_ui(), tool == InteractionMode::Camera, model.position);
+        let pointer_over_ui = ui::mouse_over_ui();
+        let selected_position = world.agent_position(world.selected_id).unwrap_or(Vec3::ZERO);
+        camera.update(pointer_over_ui, tool == InteractionMode::Camera, selected_position + vec3(0.0, 0.72, 0.0));
+
+        // Arrows move the observation camera through the habitat, independently
+        // from ZQSD, which are reserved for the selected salamander.
+        if tool == InteractionMode::Camera && !pointer_over_ui {
+            let pan_speed = 7.0 * dt * world.time_scale.sqrt();
+            if is_key_down(KeyCode::Left) { camera.target.x -= pan_speed; }
+            if is_key_down(KeyCode::Right) { camera.target.x += pan_speed; }
+            if is_key_down(KeyCode::Up) { camera.target.z -= pan_speed; }
+            if is_key_down(KeyCode::Down) { camera.target.z += pan_speed; }
+        }
+
         let camera3d = camera.to_camera(viewport);
         let (mx, my) = mouse_position();
         let mouse = vec2(mx, my);
-        let pressed = is_mouse_button_pressed(MouseButton::Left);
+        let mut manual_target = None;
 
-        if tool == InteractionMode::Grab && viewport.contains(mouse) {
-            if pressed {
-                let center = world_to_screen(&camera3d, model.position + vec3(0.05, 0.82, 0.0), viewport);
-                if (mouse - center).length() < 185.0 {
-                    drag_offset = screen_to_ground(&camera3d, mouse, viewport, 0.08)
-                        .map(|hit| model.position - hit);
-                    selected = drag_offset.is_some();
-                } else { drag_offset = None; }
-            }
-            if is_mouse_button_down(MouseButton::Left) {
-                if let (Some(offset), Some(hit)) = (drag_offset, screen_to_ground(&camera3d, mouse, viewport, 0.08)) {
-                    model.position = vec3((hit.x + offset.x).clamp(-14.0, 14.0), 0.0, (hit.z + offset.z).clamp(-14.0, 14.0));
+        // A click near an animal selects it; a click on the ground sends the
+        // selected one to that point. Clicking is disabled over the UI panel.
+        if is_mouse_button_pressed(MouseButton::Left) && viewport.contains(mouse) {
+            if let Some(hit) = screen_to_ground(&camera3d, mouse, viewport, 0.0) {
+                if world.select_at(vec2(hit.x, hit.z), 1.75).is_none() {
+                    manual_target = Some(vec2(hit.x, hit.z));
                 }
             }
         }
-        if is_mouse_button_released(MouseButton::Left) { drag_offset = None; }
-        if tool == InteractionMode::Inspect && pressed && viewport.contains(mouse) {
-            let center = world_to_screen(&camera3d, model.position + vec3(0.05, 0.82, 0.0), viewport);
-            selected = (mouse - center).length() < 185.0;
+
+        let mut input = vec2(
+            (is_key_down(KeyCode::D) as i32 - is_key_down(KeyCode::Q) as i32) as f32,
+            (is_key_down(KeyCode::S) as i32 - is_key_down(KeyCode::Z) as i32) as f32,
+        );
+        if input.length_squared() > 0.0 {
+            input = input.normalize();
+        } else {
+            // Do not suppress the autonomous target-follow mode unless input
+            // is actually held.
+            input = Vec2::ZERO;
         }
+        let manual_input = if input.length_squared() > 0.0 { Some(input) } else { None };
+
+        world.update(dt, &blueprint, manual_input, manual_target);
 
         clear_background(ui::APP_BACKGROUND);
-        draw_rectangle(viewport.x, viewport.y, viewport.w, viewport.h, environment.sky_color());
+        draw_rectangle(viewport.x, viewport.y, viewport.w, viewport.h, world.environment.sky_color());
         set_camera(&camera3d);
-        render::draw_scene(&model, &genome, view, &environment, &scenery, camera3d.position);
+        render::draw_population(&world, view, &scenery, camera3d.position);
         set_default_camera();
-        let dragging = drag_offset.is_some() && is_mouse_button_down(MouseButton::Left);
+        render::draw_population_indicators(&world, &camera3d, viewport);
+
+        let selected = world.selected().expect("La population conserve toujours un individu");
+        let selected_generation = selected.generation;
         let action = menu::draw_menu(
-            &mut view, &mut tool, &genome, &model, &environment,
-            generation, selected, dragging, &fonts, &mut menu_state,
+            &mut view,
+            &mut tool,
+            &selected.genome,
+            &selected.model,
+            &world.environment,
+            selected_generation,
+            true,
+            false,
+            &fonts,
+            &mut menu_state,
         );
 
-        if action.toggle_day { environment.toggle_day_night(); }
+        if action.toggle_day {
+            world.environment.toggle_day_night();
+        }
+        if let Some(speed) = action.time_scale {
+            world.set_time_scale(speed);
+        }
         if action.mutate {
-            genome.mutate(0.03);
-            generation += 1;
-            let position = model.position;
-            model = Salamander3D::new(&genome, &blueprint);
-            model.position = position;
+            world.mutate_generation(&blueprint);
         }
         if action.crossover {
-            genome = Genome::crossover(&genome, &Genome::default_salamander());
-            generation += 1;
-            let position = model.position;
-            model = Salamander3D::new(&genome, &blueprint);
-            model.position = position;
+            // A deliberate cross on the chosen individual with its nearest
+            // neighbour, preserving the rest of the living population.
+            let selected_id = world.selected_id;
+            let selected_index = world.agents.iter().position(|a| a.id == selected_id).unwrap_or(0);
+            let parent_a = world.agents[selected_index].genome.clone();
+            let nearest = world.agents.iter().enumerate()
+                .filter(|(index, _)| *index != selected_index)
+                .min_by(|(_, a), (_, b)| {
+                    (a.model.position - world.agents[selected_index].model.position).length_squared()
+                        .total_cmp(&(b.model.position - world.agents[selected_index].model.position).length_squared())
+                })
+                .map(|(_, agent)| agent.genome.clone())
+                .unwrap_or_else(crate::genome::Genome::default_salamander);
+            let mut child = crate::genome::Genome::crossover(&parent_a, &nearest);
+            child.mutate(0.02);
+            // The crossover button produces an offspring at the selected
+            // animal's current habitat location by reusing the reproduction route.
+            world.spawn_manual_offspring(child, &blueprint);
         }
+
         next_frame().await;
     }
 }

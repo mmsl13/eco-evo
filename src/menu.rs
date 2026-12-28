@@ -35,7 +35,7 @@ pub fn draw_menu(
     state: &mut MenuState,
 ) -> UiAction {
     set_default_camera();
-    let mut action = UiAction { mutate: false, crossover: false, toggle_day: false };
+    let mut action = UiAction { mutate: false, crossover: false, toggle_day: false, time_scale: None };
     handle_shortcuts(view, tool, &mut action);
 
     let panel = panel_rect();
@@ -85,6 +85,9 @@ fn handle_shortcuts(view: &mut ViewMode, tool: &mut InteractionMode, action: &mu
     if is_key_pressed(KeyCode::N) { action.toggle_day = true; }
     if is_key_pressed(KeyCode::M) { action.mutate = true; }
     if is_key_pressed(KeyCode::C) { action.crossover = true; }
+    if is_key_pressed(KeyCode::F1) { action.time_scale = Some(1.0); }
+    if is_key_pressed(KeyCode::F2) { action.time_scale = Some(2.0); }
+    if is_key_pressed(KeyCode::F3) { action.time_scale = Some(5.0); }
 }
 
 fn draw_top_bar(fonts: &MenuFonts) {
@@ -92,9 +95,9 @@ fn draw_top_bar(fonts: &MenuFonts) {
     draw_rectangle(0.0, 0.0, width, TOP_BAR_HEIGHT, WHITE_CARD);
     draw_line(0.0, TOP_BAR_HEIGHT, width, TOP_BAR_HEIGHT, 1.0, BORDER);
     text("ECO-EVO", APP_MARGIN, 34.0, 22.0, INK, fonts, true);
-    text("Laboratoire d’anatomie", APP_MARGIN + 112.0, 33.0, 16.0, MUTED, fonts, false);
+    text("Simulation évolutive", APP_MARGIN + 112.0, 33.0, 16.0, MUTED, fonts, false);
 
-    let label = "EXPLORATION 3D";
+    let label = "20 INDIVIDUS · ZQSD / CLIC";
     let label_width = measure(label, fonts, 14.0, false).width;
     text(label, width - APP_MARGIN - label_width, 32.0, 14.0, MUTED, fonts, true);
 }
@@ -293,8 +296,8 @@ fn system_info(view: ViewMode, genome: &Genome, model: &Salamander3D, env: &Envi
         },
         ViewMode::Respiratory => SystemInfo {
             title: "SYSTÈME RESPIRATOIRE",
-            description: format!("{}La trachée conduit l’air vers les poumons. Leur volume varie au cours d’une animation respiratoire illustrative.", selection_prefix(selected)),
-            value: format!("Humidité {:.0} % · Capacité pulmonaire {:.2}", env.humidity * 100.0, genome.lung_capacity),
+            description: format!("{}L’air entre par les narines puis la cavité bucco-pharyngée. La pompe buccale force l’air via la glotte, la trachée et les deux bronches vers les poumons sacculaires cloisonnés. Les capillaires pulmonaires échangent O₂/CO₂ ; la peau humide et vascularisée complète les échanges.", selection_prefix(selected)),
+            value: format!("Humidité {:.0} % · Capacité pulmonaire {:.2} · Clignement actif", env.humidity * 100.0, genome.lung_capacity),
         },
         ViewMode::Digestive => SystemInfo {
             title: "SYSTÈME DIGESTIF",
@@ -402,22 +405,19 @@ fn draw_panel_footer(panel: Rect, fonts: &MenuFonts, env: &Environment, mouse: V
         action.mutate = true;
     }
 
-    let gap = 8.0;
-    let half = (width - gap) * 0.5;
-    let cross = Rect::new(x, y + 54.0, half, 36.0);
-    let day = Rect::new(x + half + gap, y + 54.0, half, 36.0);
-    draw_button(cross, "Croiser · C", false, ButtonKind::Secondary, fonts, mouse);
-    draw_button(
-        day,
-        if env.day { "Jour · N" } else { "Nuit · N" },
-        false,
-        ButtonKind::Secondary,
-        fonts,
-        mouse,
-    );
-    if is_mouse_button_pressed(MouseButton::Left) && cross.contains(mouse) {
-        action.crossover = true;
+    let gap = 6.0;
+    let button_width = (width - gap * 3.0) / 4.0;
+    let speeds = [(1.0_f32, "x1"), (2.0, "x2"), (5.0, "x5")];
+    for (index, (speed, label)) in speeds.iter().enumerate() {
+        let rect = Rect::new(x + index as f32 * (button_width + gap), y + 54.0, button_width, 36.0);
+        draw_button(rect, label, false, ButtonKind::Secondary, fonts, mouse);
+        if is_mouse_button_pressed(MouseButton::Left) && rect.contains(mouse) {
+            action.time_scale = Some(*speed);
+        }
     }
+
+    let day = Rect::new(x + 3.0 * (button_width + gap), y + 54.0, button_width, 36.0);
+    draw_button(day, if env.day { "Jour" } else { "Nuit" }, false, ButtonKind::Secondary, fonts, mouse);
     if is_mouse_button_pressed(MouseButton::Left) && day.contains(mouse) {
         action.toggle_day = true;
     }

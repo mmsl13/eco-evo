@@ -511,10 +511,12 @@ impl Ecosystem {
 
             let speed = if wet { 2.3 } else { 1.45 };
             let current_activity = if desired.length_squared() > 0.01 { 1.0 } else { 0.28 };
+            let oxygen_efficiency = 0.72 + agent.genome.lung_capacity * 0.28;
             let cost = 0.016 * agent.genome.metabolic_rate
                 * agent.genome.body_size.powi(2)
                 * (0.62 + agent.genome.muscle_force * 0.55)
-                * (1.0 + current_activity * 0.65);
+                * (1.0 + current_activity * 0.65)
+                / oxygen_efficiency;
             agent.energy = (agent.energy - cost * dt).clamp(0.0, 100.0);
             agent.hunger = (agent.hunger + (0.005 + agent.genome.hunger_drive * 0.008) * dt).clamp(0.0, 1.0);
             if wet {
@@ -545,9 +547,10 @@ impl Ecosystem {
             }
             agent.model.swimming = wet;
             agent.rig.drive_cpg(&mut self.joints, self.elapsed, wet, agent.genome.muscle_force);
+            let light_activity = if environment.day { agent.genome.activity_diurnal } else { 1.0 - agent.genome.activity_diurnal };
+            agent.energy = (agent.energy - (1.0 - light_activity) * 0.0012 * dt).max(0.0);
             let _behaviour_bias = agent.genome.aggression * 0.25 + agent.genome.fear_predators * 0.25
-                + agent.genome.activity_diurnal * 0.25 + agent.genome.venom_potency * 0.25
-                + agent.genome.lung_capacity * 0.25 + agent.genome.eye_sensitivity * 0.25;
+                + agent.genome.venom_potency * 0.25 + agent.genome.eye_sensitivity * 0.25;
         }
     }
 

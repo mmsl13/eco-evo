@@ -1,5 +1,14 @@
-use crate::camera::world_to_screen;
-use crate::ecosystem::Ecosystem;
+use macroquad::prelude::*;
+use crate::{
+    anatomy::{Bone3D, Salamander3D},
+    camera::world_to_screen,
+    ecosystem::{Ecosystem, PreyKind},
+    scenery::Scenery,
+    organs,
+    nervous,
+    genome::Genome,
+    ui::ViewMode,
+};
 
 /// Scène complète : un seul décor, puis les 20 individus dans le plan physique X/Z.
 pub fn draw_population(world: &Ecosystem, view: ViewMode, scenery: &Scenery, camera_position: Vec3) {
@@ -151,15 +160,17 @@ fn draw_aquatic_tail_fold(genome: &Genome) {
     let tail = genome.tail_len.clamp(0.65, 1.45);
     let start = 1.02;
     let end = start + 1.62 * tail;
+    // Une nageoire caudale est dorsale/ventrale et se rétrécit vers le bout :
+    // la pointe est orientée dans le sens de la queue (+X local).
     let points = [
         vec3(start, 0.91, -0.012),
-        vec3(start + 0.32 * tail, 1.03, -0.012),
-        vec3(end, 0.58, -0.012),
-        vec3(start + 0.30 * tail, 0.76, -0.012),
+        vec3(start + 0.42 * tail, 1.015, -0.012),
+        vec3(end, 0.91, -0.012),
+        vec3(start + 0.42 * tail, 0.805, -0.012),
         vec3(start, 0.91, 0.012),
-        vec3(start + 0.32 * tail, 1.03, 0.012),
-        vec3(end, 0.58, 0.012),
-        vec3(start + 0.30 * tail, 0.76, 0.012),
+        vec3(start + 0.42 * tail, 1.015, 0.012),
+        vec3(end, 0.91, 0.012),
+        vec3(start + 0.42 * tail, 0.805, 0.012),
     ];
     let color = Color::new(0.28, 0.52, 0.34, 0.48);
     let mut vertices = Vec::with_capacity(points.len());

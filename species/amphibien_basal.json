@@ -117,9 +117,9 @@
   ],
   "bone_density": 1.05,
   "limb_segments_mm": {
-    "fore_upper": 13,
-    "fore_lower": 12,
-    "hind_femur": 14,
-    "hind_shin": 12
+    "fore_upper_mm": 13,
+    "fore_lower_mm": 12,
+    "hind_femur_mm": 14,
+    "hind_shin_mm": 12
   }
 }

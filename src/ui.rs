@@ -28,6 +28,7 @@ pub struct UiAction {
     pub mutate: bool,
     pub crossover: bool,
     pub toggle_day: bool,
+    pub time_scale: Option<f32>,
 }
 
 /// Polices intégrées dans l'exécutable ; chargées une seule fois au démarrage.
