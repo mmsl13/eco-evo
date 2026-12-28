@@ -683,14 +683,80 @@ impl Ecosystem {
 
     fn sync_models(&mut self) {
         for agent in &mut self.agents {
-            if let Some(body) = self.bodies.get(agent.rig.torso) {
-                let position = body.translation();
-                agent.model.position = vec3(position.x, 0.0, position.y);
-                let velocity = body.linvel();
-                if velocity.norm() > 0.05 {
-                    agent.heading = velocity.y.atan2(velocity.x);
+            let Some(torso) = self.bodies.get(agent.rig.torso) else {
+                continue;
+            };
+            let torso_position = *torso.translation();
+            let torso_angle = torso.rotation().angle();
+            let velocity = *torso.linvel();
+            if velocity.norm() > 0.05 {
+                agent.heading = velocity.y.atan2(velocity.x);
+            }
+            agent.model.position = vec3(torso_position.x, 0.0, torso_position.y);
+            agent.model.swimming = agent.swimming;
+
+            // Convertit les positions du plan Rapier X/Y vers le repère local
+            // du modèle 3D, dont la tête est orientée vers -X.
+            let inverse_yaw = Quat::from_rotation_y(agent.heading - std::f32::consts::PI);
+            let head_pose = local_rig_pose(
+                &self.bodies, agent.rig.head, torso_position, torso_angle, inverse_yaw,
+            );
+            let tail_poses = [
+                local_rig_pose(&self.bodies, agent.rig.tail[0], torso_position, torso_angle, inverse_yaw),
+                local_rig_pose(&self.bodies, agent.rig.tail[1], torso_position, torso_angle, inverse_yaw),
+            ];
+            let limb_poses = [
+                local_rig_pose(&self.bodies, agent.rig.limbs[0], torso_position, torso_angle, inverse_yaw),
+                local_rig_pose(&self.bodies, agent.rig.limbs[1], torso_position, torso_angle, inverse_yaw),
+                local_rig_pose(&self.bodies, agent.rig.limbs[2], torso_position, torso_angle, inverse_yaw),
+                local_rig_pose(&self.bodies, agent.rig.limbs[3], torso_position, torso_angle, inverse_yaw),
+            ];
+            let tail_count = agent.model.bones.iter()
+                .filter(|bone| bone.name.starts_with("Queue "))
+                .count();
+
+            for bone in &mut agent.model.bones {
+                let articulation = if bone.name.starts_with("Crane")
+                    || bone.name.starts_with("Mandibule")
+                    || bone.name.starts_with("Arcade orbitaire")
+                {
+                    head_pose.map(|(center, angle)| (center, angle, vec3(-0.72, 0.0, 0.0)))
+                } else if let Some(index) = bone.name.strip_prefix("Queue ")
+                    .and_then(|value| value.parse::<usize>().ok())
+                {
+                    let tail_index = usize::from(index >= (tail_count + 1) / 2);
+                    let pivot = if tail_index == 0 {
+                        vec3(0.78, 0.0, 0.0)
+                    } else {
+                        vec3(1.33, 0.0, 0.0)
+                    };
+                    tail_poses[tail_index].map(|(center, angle)| (center, angle, pivot))
+                } else if bone.name.starts_with("Patte avant")
+                    || bone.name.starts_with("Doigt avant")
+                    || bone.name.starts_with("Patte arriere")
+                    || bone.name.starts_with("Doigt arriere")
+                {
+                    let side = if bone.name.contains("+1") { 1.0 } else { -1.0 };
+                    let (limb_index, pivot) = if bone.name.starts_with("Patte avant")
+                        || bone.name.starts_with("Doigt avant")
+                    {
+                        let index = if side > 0.0 { 0 } else { 1 };
+                        (index, vec3(-0.34, 0.0, side * 0.29))
+                    } else {
+                        let index = if side > 0.0 { 2 } else { 3 };
+                        (index, vec3(0.43, 0.0, side * 0.30))
+                    };
+                    limb_poses[limb_index].map(|(center, angle)| (center, angle, pivot))
+                } else {
+                    None
+                };
+
+                if let Some((center, angle, pivot)) = articulation {
+                    let rotation = Quat::from_rotation_y(angle);
+                    let displacement = center - pivot;
+                    bone.start = pivot + displacement + rotation * (bone.rest_start - pivot);
+                    bone.end = pivot + displacement + rotation * (bone.rest_end - pivot);
                 }
-                agent.model.swimming = agent.swimming;
             }
         }
     }
@@ -852,6 +918,23 @@ impl Ecosystem {
     pub fn agent_position(&self, id: u32) -> Option<Vec3> {
         self.agents.iter().find(|a| a.id == id).map(|a| a.display_position(&self.bodies))
     }
+}
+
+fn local_rig_pose(
+    bodies: &RigidBodySet,
+    handle: rapier2d::prelude::RigidBodyHandle,
+    torso_position: Vector2<f32>,
+    torso_angle: f32,
+    inverse_yaw: Quat,
+) -> Option<(Vec3, f32)> {
+    let body = bodies.get(handle)?;
+    let position = body.translation();
+    let local_position = inverse_yaw
+        * vec3(position.x - torso_position.x, 0.0, position.y - torso_position.y);
+    let relative_angle = (body.rotation().angle() - torso_angle + std::f32::consts::PI)
+        .rem_euclid(std::f32::consts::TAU)
+        - std::f32::consts::PI;
+    Some((local_position, relative_angle))
 }
 
 fn spawn_agent(
@@ -1069,5 +1152,39 @@ mod rig_orientation_tests {
         assert!(hind.x < torso.x, "les membres arrière doivent être près du bassin");
         assert!(tail_front.x < torso.x, "la queue doit partir vers l'arrière (-X)");
         assert!(tail_tip.x < tail_front.x, "la pointe de la queue doit être derrière sa base");
+    }
+}
+
+
+#[cfg(test)]
+mod pose_sync_tests {
+    use super::*;
+
+    #[test]
+    fn rapier_limb_translation_updates_visual_bone_pose() {
+        let blueprint = Blueprint::load();
+        let mut world = Ecosystem::new(&blueprint);
+        let selected_index = world.agents.iter()
+            .position(|agent| agent.id == world.selected_id)
+            .unwrap();
+        let torso_handle = world.agents[selected_index].rig.torso;
+        let limb_handle = world.agents[selected_index].rig.limbs[0];
+        let torso_position = *world.bodies.get(torso_handle).unwrap().translation();
+        let bone_name = "Patte avant +1 Humerus";
+        let initial_rest = world.agents[selected_index].model.bones.iter()
+            .find(|bone| bone.name == bone_name)
+            .unwrap()
+            .rest_start;
+
+        world.bodies.get_mut(limb_handle).unwrap().set_translation(
+            torso_position + Vector2::new(1.2, 0.85),
+            true,
+        );
+        world.sync_models();
+
+        let updated = world.agents[selected_index].model.bones.iter()
+            .find(|bone| bone.name == bone_name)
+            .unwrap();
+        assert_ne!(updated.start, initial_rest);
     }
 }
