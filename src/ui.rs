@@ -24,10 +24,21 @@ pub enum InteractionMode {
     Inspect,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct IndividualStatus {
+    pub energy: f32,
+    pub hunger: f32,
+    pub hydration: f32,
+    pub age: f32,
+    pub heart_bpm: f32,
+    pub swimming: bool,
+}
+
 pub struct UiAction {
     pub mutate: bool,
     pub crossover: bool,
     pub toggle_day: bool,
+    pub time_scale: Option<f32>,
 }
 
 /// Polices intégrées dans l'exécutable ; chargées une seule fois au démarrage.
